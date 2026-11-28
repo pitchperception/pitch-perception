@@ -47,3 +47,4 @@ logged_at,match,round,game,kickoff_utc,home,away,pH,pD,pA,xg_home,xg_away,p_win_
 2026-11-28T00:03:34Z,MLS-MAT-000ADC,round_one,2,2026-11-28T01:00Z,Columbus Crew,Inter Miami CF,0.4478,0.2586,0.2936,1.599,1.255,0.5771,0.7261,X2 blend,2026-11-27_180318,lineups
 2026-11-28T02:15:06Z,MLS-MAT-000ACS,round_one,2,2026-11-28T03:00Z,Real Salt Lake,Vancouver Whitecaps,0.3245,0.2623,0.4132,1.321,1.519,0.4556,0.1209,X2 blend,2026-11-27_201435,lineups
 2026-11-28T16:28:43Z,MLS-MAT-000ADI,round_one,2,2026-11-28T17:30Z,Charlotte FC,Chicago Fire FC,0.3885,0.2637,0.3478,1.462,1.372,0.5203,0.694,X2 blend,2026-11-28_102827,lineups
+2026-11-28T18:29:56Z,MLS-MAT-000AD6,round_one,2,2026-11-28T19:30Z,Houston Dynamo FC,San Jose Earthquakes,0.4501,0.2583,0.2916,1.605,1.25,0.5793,0.213,X2 blend,2026-11-28_122925,lineups
