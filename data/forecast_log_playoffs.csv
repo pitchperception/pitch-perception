@@ -49,3 +49,4 @@ logged_at,match,round,game,kickoff_utc,home,away,pH,pD,pA,xg_home,xg_away,p_win_
 2026-11-28T16:28:43Z,MLS-MAT-000ADI,round_one,2,2026-11-28T17:30Z,Charlotte FC,Chicago Fire FC,0.3885,0.2637,0.3478,1.462,1.372,0.5203,0.694,X2 blend,2026-11-28_102827,lineups
 2026-11-28T18:29:56Z,MLS-MAT-000AD6,round_one,2,2026-11-28T19:30Z,Houston Dynamo FC,San Jose Earthquakes,0.4501,0.2583,0.2916,1.605,1.25,0.5793,0.213,X2 blend,2026-11-28_122925,lineups
 2026-11-28T20:32:29Z,MLS-MAT-000ADF,round_one,2,2026-11-28T21:30Z,Philadelphia Union,New England Revolution,0.6139,0.2178,0.1683,2.044,0.982,0.7228,0.3936,X2 blend,2026-11-28_143157,lineups
+2026-11-28T21:46:10Z,MLS-MAT-000AD7,round_one,3,2026-12-03T03:00Z,San Jose Earthquakes,Houston Dynamo FC,0.5086,0.2475,0.2439,1.754,1.152,0.6323,0.6323,X2 blend,2026-11-28_154542,strength
