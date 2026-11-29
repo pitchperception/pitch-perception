@@ -53,3 +53,4 @@ logged_at,match,round,game,kickoff_utc,home,away,pH,pD,pA,xg_home,xg_away,p_win_
 2026-11-28T22:33:05Z,MLS-MAT-000AD9,round_one,2,2026-11-28T23:30Z,FC Cincinnati,Nashville SC,0.2978,0.2592,0.443,1.264,1.588,0.4274,0.5853,X2 blend,2026-11-28_163233,lineups
 2026-11-28T23:44:19Z,MLS-MAT-000ADG,round_one,3,2026-12-03T00:00Z,New England Revolution,Philadelphia Union,0.3246,0.2617,0.4137,1.326,1.524,0.4555,0.4555,X2 blend,2026-11-28_174351,strength
 2026-11-29T00:30:04Z,MLS-MAT-000ACZ,round_one,2,2026-11-29T01:30Z,Los Angeles FC,St. Louis City,0.5549,0.2363,0.2087,1.872,1.072,0.6731,0.2917,X2 blend,2026-11-28_182932,lineups
+2026-11-29T02:47:08Z,MLS-MAT-000ACV,round_one,2,2026-11-29T03:45Z,Portland Timbers,FC Dallas,0.4105,0.2625,0.327,1.512,1.327,0.5417,0.1863,X2 blend,2026-11-28_204637,lineups
