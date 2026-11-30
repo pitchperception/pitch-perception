@@ -55,3 +55,4 @@ logged_at,match,round,game,kickoff_utc,home,away,pH,pD,pA,xg_home,xg_away,p_win_
 2026-11-29T00:30:04Z,MLS-MAT-000ACZ,round_one,2,2026-11-29T01:30Z,Los Angeles FC,St. Louis City,0.5549,0.2363,0.2087,1.872,1.072,0.6731,0.2917,X2 blend,2026-11-28_182932,lineups
 2026-11-29T02:47:08Z,MLS-MAT-000ACV,round_one,2,2026-11-29T03:45Z,Portland Timbers,FC Dallas,0.4105,0.2625,0.327,1.512,1.327,0.5417,0.1863,X2 blend,2026-11-28_204637,lineups
 2026-11-29T03:40:09Z,MLS-MAT-000AD0,round_one,3,2026-12-03T01:00Z,St. Louis City,Los Angeles FC,0.4369,0.2595,0.3036,1.578,1.28,0.5667,0.5667,X2 blend,2026-11-28_213952,strength
+2026-11-30T17:42:32Z,MLS-MAT-000ADM,conf_semi,1,2026-12-06T17:00Z,Charlotte FC,FC Cincinnati,0.4611,0.2563,0.2827,1.636,1.235,0.6008,0.6008,X2 blend,2026-11-30_114216,strength
