@@ -17,6 +17,9 @@ PP.loadRound = n => wkP[n] || (wkP[n] = fetch(typeof n === "string" ? `data/matc
 const phP = {};
 PP.loadRoundPhotos = n => phP[n] || (phP[n] = PP.loadImages().then(im => !im || !im.photo_shards ? {} :
   fetch(typeof n === "string" ? `data/matchdays/ph-po-${n}.json` : `data/matchdays/ph-md${String(n).padStart(2,"0")}.json`).then(r => r.ok ? r.json() : {})).catch(() => ({})));
+// a headshot in the club's ring, or the club's crest in it when there is no photo (so rows stay aligned); also the home page
+PP.roundFace = (PH, id, team, size, cls = "") => PH && PH[String(id)] ? PP.headshot(PH[String(id)], team, size).replace('class="hshot"', `class="hshot${cls}"`)
+  : `<span class="hshot ph-none${cls}" style="--c:${PP.kit(team)};width:${size}px;height:${size}px">${PP.crestImg(team, Math.round(size * 0.66))}</span>`;
 PP.roundName = w => w.label || `Matchday ${w.md}`;
 PP.roundNoun = w => w.playoff ? "round" : "matchday";
 PP.latestRound = I => (I.matchdays.filter(w => w.complete).slice(-1)[0] || I.matchdays.slice(-1)[0]);
@@ -50,8 +53,7 @@ function render(main, I, W, meta, PH){
   const P = W.players || [], top = P[0], K = (W.keepers || [])[0], U = PP.roundNoun(meta), NAME = PP.roundName(meta);
   const mhref = id => W.playoff ? `#playoff-${id}` : `#match-${id}`;          // playoff matches have their own pages (175)
   // a headshot in the club's ring, or the club's crest in it when there is no photo (so rows stay aligned)
-  const face = (id, team, size, cls = "") => PH[String(id)] ? PP.headshot(PH[String(id)], team, size).replace('class="hshot"', `class="hshot${cls}"`)
-    : `<span class="hshot ph-none${cls}" style="--c:${PP.kit(team)};width:${size}px;height:${size}px">${PP.crestImg(team, Math.round(size * 0.66))}</span>`;
+  const face = (id, team, size, cls = "") => PP.roundFace(PH, id, team, size, cls);
   const anyPH = Object.keys(PH).length > 0;
   const near = (w, dir) => w.playoff || meta.playoff ? `${dir}: ${esc(PP.roundName(w))}` : `${dir} matchday`;
   const nav = `<div class="wknav">${prev ? `<a class="btn-text" href="#matchday-${prev.md}">${near(prev, "Previous")}</a>` : "<span></span>"}
