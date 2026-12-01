@@ -95,8 +95,16 @@ function render(main){
 function identity(){
   const {rec, s, years, year} = ST;
   const age = rec.age != null ? rec.age - ((rec.age_year || year) - year) : null;
+  // the minutes follow the Regular season / Playoffs / Both switch (owner, 2026-12-01); playoff minutes include extra
+  // time; "Both" adds them to this season's regular-season minutes, as the values below do
+  const pr = ST.view !== "reg" ? poRows() : [], both = pr.length > 0 && ST.view === "both";
+  const poM = pr.reduce((a, x) => a + (x[3] || 0), 0), poET = pr.reduce((a, x) => a + (x[4] || 0), 0);
+  const etTxt = poET ? `, including ${PP.int(poET)} of extra time` : "";
+  const minsFact = !pr.length ? ["Minutes, "+year, PP.int(s.mins)]
+    : both ? [`Minutes, ${year} season and playoffs`, PP.int((s.mins || 0) + poM), `${PP.int(s.mins || 0)} in the regular season and ${PP.int(poM)} in the playoffs${etTxt}.`]
+    : [`Playoff minutes, ${year}`, PP.int(poM), poET ? `Including ${PP.int(poET)} minutes of extra time.` : null];
   const facts = [["Position", PP.POS[s.pos] || s.pos || "Not recorded"], age != null ? ["Age", `${age} in ${year}`] : null,
-    s.slot ? ["Contract type", PP.SLOT[s.slot] || s.slot] : null, ["Minutes, "+year, PP.int(s.mins)],
+    s.slot ? ["Contract type", PP.SLOT[s.slot] || s.slot] : null, minsFact,
     // a season at two clubs (owner, 2026-10-27): the pay counts once, in full, at the club they finished the season with
     s.pay_at ? (s.pay_season ? ["Guaranteed pay", `${money(s.pay_season)}, counted at ${short(s.pay_at)}`, "Counted once, in full, at the club he finished the season with, as MLS counts budget charges"] : null)
       : s.comp ? ["Guaranteed pay", money(s.comp)] : null].filter(Boolean);
@@ -105,10 +113,15 @@ function identity(){
   // in his latest season the header shows his current club (latest appearance, 72); figures stay with the club they came from
   const latest = year === Math.max(...years), club = latest && rec.team ? rec.team : s.team, moved = club !== s.team;
   const ph = PP.headshot(ST.photo, club, 120);
+  // where the minutes in view were played, when that is not the club in the header (a mid-season move)
+  const now = moved ? `Now at ${esc(short(club))}. ` : "", poAt = w => pr.map(x => `${PP.int(x[3])} ${w}minutes at ${esc(short(x[1]))}`).join(" and ");
+  const where = !pr.length ? (moved ? `${now}The ${year} figures below are from his ${PP.int(s.mins)} minutes at ${esc(short(s.team))}.` : "")
+    : both ? (moved || pr.some(x => x[1] !== s.team) ? `${now}The ${year} figures below are from his ${PP.int(s.mins)} regular-season minutes at ${esc(short(s.team))} and ${poAt("playoff ")}.` : "")
+    : pr.some(x => x[1] !== club) ? `${now}The ${year} playoff figures below are from his ${poAt("")}.` : "";
   return `<div class="wrap"><section class="pid${ph ? " has-ph" : ""}" aria-labelledby="pname">
     ${ph ? `<div class="pid-ph">${ph}</div>` : ""}
     <a class="pclub" href="#team-${PP.slug(club)}">${PP.crestImg(club, 28) || ""}${clubTag(club, true)}</a>
-    ${moved ? `<p class="r-small" style="margin:0">Now at ${esc(short(club))}. The ${year} figures below are from his ${PP.int(s.mins)} minutes at ${esc(short(s.team))}.</p>` : ""}
+    ${where ? `<p class="r-small" style="margin:0">${where}</p>` : ""}
     <h1 class="r-name" id="pname">${esc(rec.name)}</h1>
     ${PP.badgeChips(PP.badgesFor(rec.id, year, s.team), s.pos, year)}
     <dl class="pfacts">${facts.map(([k,v,tip,href]) => `<div><dt>${k}</dt><dd${tip ? ` class="prole" data-tip="${esc(tip)}"` : ""}>${esc(v)}${href ? ` <a class="prole-all" href="${href}">See all</a>` : ""}</dd></div>`).join("")}</dl>
