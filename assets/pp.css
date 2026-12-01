@@ -633,6 +633,8 @@ span.dl{cursor:default}
 .tipline{border-bottom:1px dotted currentColor;cursor:help}
 .extable th{text-align:left}
 .extable th.n{text-align:right}
+/* numbers right-aligned under their right-aligned headers (owner, 2026-12-01: the playoff table's values and headers did not line up) */
+.extable td.n{text-align:right;font-variant-numeric:tabular-nums}
 .lg-line.dash{background:repeating-linear-gradient(90deg,var(--c) 0 5px,transparent 5px 8px)}
 .fxl:hover{background:var(--well)}
 .fxl .teams>span{display:block}   /* the rows only, so each crest keeps its gap from the name (2026-11-03) */
