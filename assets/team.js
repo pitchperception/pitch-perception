@@ -117,7 +117,8 @@ PP.pages.team = async (main, h) => {
   catch(e){ main.innerHTML = `<div class="wrap"><section class="holding"><h1 class="r-title">${team ? "This club's data did not load" : "No club with this link"}</h1><p>${team ? esc(e.message)+". Reload the page; if it persists, the site needs republishing." : "Pick a club from the Teams list."}</p><a class="btn-text" href="#teams">All teams</a></section></div>`; return; }
   if(location.hash.slice(1) !== h) return;
   const seasons = D.seasons.slice().sort((a,b) => a.year - b.year), years = seasons.map(s => s.year), y = year && years.includes(year) ? year : years[years.length-1];
-  T = {D, L, SY, PO, seasons, years, year: y, s: seasons.find(s => s.year === y), zoneMode: "create"};
+  const view = T && T.D && T.D.team === D.team && T.year === y ? T.view : "reg", poRep = T && T.poRep;
+  T = {D, L, SY, PO, seasons, years, year: y, s: seasons.find(s => s.year === y), zoneMode: "create", view, poRep};
   render(main);
 };
 
@@ -128,12 +129,17 @@ function injHere(id){ const st = PP.injStatus(id, T.year); return st && st.t ===
 function confRank(){ const fp = poOn() && T.PO.final_pos; if(fp && fp[T.D.team]) return {rank: fp[T.D.team], of: 15};   // the final place after tiebreakers (172, 2026-11-08)
   const conf = T.D.conference, east = new Set(T.L.east), rows = lg().filter(r => (east.has(r.team) ? "East" : "West") === conf).map(r => ({team:r.team, pts:(r.pts_pg||0)*(r.games||0), g:r.games})); rows.sort((a,b) => b.pts - a.pts || a.g - b.g); return {rank: rows.findIndex(r => r.team === T.D.team)+1, of: rows.length}; }
 
+function bindHead(main){
+  $$(".tseason button", main).forEach(b => b.addEventListener("click", () => { location.hash = `#team-${T.D.slug}-${b.dataset.y}`; }));
+  $$(".tview button", main).forEach(b => b.addEventListener("click", () => { if(T.view === b.dataset.v) return; T.view = b.dataset.v; render(main); }));
+}
 function render(main){
+  if(T.view === "po" && poPlayed().length) return renderPo(main);
   const s = T.s, cur = s.year === 2026 && s.forecast;
   main.innerHTML = identity() + plate() + `<div id="tmgr"></div>` + piecesSection() + injSection() + playSection() + resultsSection() + (cur ? (poOn() ? poSection() : runinSection()) : "") + rankSection() + moneySection() + detailSection();
   if(PP.managerCard) PP.managerCard(T.D.team, T.year).then(html => { const el = $("#tmgr"); if(el) el.outerHTML = html; });
   PP.bindDisclosures(main);
-  $$(".tseason button", main).forEach(b => b.addEventListener("click", () => { location.hash = `#team-${T.D.slug}-${b.dataset.y}`; }));
+  bindHead(main);
   PP.chart($("#tstrength"), drawStrength);
   PP.chart($("#tzones"), drawZones);
   $$(".tzmode button").forEach(b => b.addEventListener("click", () => { T.zoneMode = b.dataset.m; $$(".tzmode button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); drawZones($("#tzones")); }));
@@ -149,8 +155,10 @@ function render(main){
 
 /* identity */
 function identity(){
-  const {D, s, years, year} = T, cr = confRank(), el = s.elo ? rankOf("elo") : null;
-  const facts = [["Record", `${s.w}–${s.d}–${s.l}`], ["Points", `${s.pts} from ${s.games}`], cr.rank ? ["Conference", `${PP.ord(cr.rank)} in the ${D.conference} on points`] : null,
+  const {D, s, years, year} = T, cr = confRank(), el = s.elo ? rankOf("elo") : null, played = poPlayed(), pv = T.view === "po" && played.length;
+  const seed = pv ? ((T.PO.teams || []).find(x => x.team === D.team) || {}).seed : null;
+  const facts = pv ? [["Playoffs", poRecord(played).text], seed ? ["Seed", `${PP.ord(seed)} in the ${D.conference}`] : null, ["Regular season", `${s.w}–${s.d}–${s.l}, ${s.pts} points`]].filter(Boolean)
+    : [["Record", `${s.w}–${s.d}–${s.l}`], ["Points", `${s.pts} from ${s.games}`], cr.rank ? ["Conference", `${PP.ord(cr.rank)} in the ${D.conference} on points`] : null,
     s.formation ? ["Shape", `${s.formation}${s.formation_share ? `, ${Math.round(s.formation_share*100)}% of matches` : ""}`] : null].filter(Boolean);
   const crest = PP.crestImg(D.team, 112);
   return `<div class="wrap"><section class="pid${crest ? " has-ph" : ""}" aria-labelledby="tname">
@@ -159,6 +167,7 @@ function identity(){
     <h1 class="r-name" id="tname">${esc(full(D.team))}</h1>
     <dl class="pfacts">${facts.map(([k,v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
     ${years.length > 1 ? `<div class="seg pseason tseason" role="group" aria-label="Season">${years.map(y => `<button type="button" data-y="${y}" aria-pressed="${y===year}">${y}</button>`).join("")}</div>` : ""}
+    ${played.length ? `<div class="seg pview tview" role="group" aria-label="Which matches">${[["reg", "Regular season"], ["po", "Playoffs"]].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${(pv ? "po" : "reg") === v}">${l}</button>`).join("")}</div>` : ""}
   </section></div>`;
 }
 
@@ -500,6 +509,88 @@ function poSection(){
       <div class="rcol">${rows ? `<h3 class="r-heading">${S_.state === "in" ? "Their playoff matches" : "Their playoffs"}</h3><div class="fixtures">${rows}</div>` : `<h3 class="r-heading">The regular season</h3><p class="r-small">${T_} finished with ${T.s.pts} points from ${T.s.games} matches.</p>`}</div>
     </div>
   </div></section>`;
+}
+
+/* ---------------- the playoffs as a view of the page (owner, 2026-12-01: "add playoff data for the current set of playoffs
+   to the player and team pages (i.e. a filter to look at playoff stats only)") ----------------
+   Regular season (default, the page as it is) / Playoffs, for 2026 once the club has played a playoff match, as the player
+   pages do. Results and status from 172 (data/playoffs.json); each match's expected goals from 175's report on the event
+   data (data/playoff_matches.json, extra time included, the shoot-out never); the players' playoff values from
+   data/playoff_players.json (175, the player pages' playoff view, checked by 87). Nothing here is in the season figures.
+   Both files load only when the view is opened. Per 90 is shown from the file's ranking minimum (180 playoff minutes). */
+const poPlayed = () => poOn() ? (T.PO.matches || []).filter(m => (m.home === T.D.team || m.away === T.D.team) && (m.status === "final" || m.status === "final_pending")).sort((a, b) => a.kickoff_utc < b.kickoff_utc ? -1 : 1) : [];
+const poDay = m => new Date(m.kickoff_utc).toLocaleDateString("en-US", {month: "short", day: "numeric", timeZone: "America/New_York"});
+function poRecord(ms){
+  const t = T.D.team, w = ms.filter(m => m.winner === t).length, l = ms.filter(m => m.winner && m.winner !== t).length;
+  const pw = ms.filter(m => m.pen_home != null && m.winner === t).length, pl = ms.filter(m => m.pen_home != null && m.winner && m.winner !== t).length;
+  const pens = pw || pl ? ` (${[pw ? `won ${pw}` : "", pl ? `lost ${pl}` : ""].filter(Boolean).join(", ")} on penalties)` : "";
+  return {w, l, text: `Won ${w}, lost ${l}${pens}`};
+}
+function poFunnel(){
+  const S_ = poStatus(), x = S_.x; if(S_.state !== "in" || !x) return "";
+  const REACH = [["p_semis", "Conference semifinals"], ["p_conf_final", "Conference final"], ["p_cup_final", "MLS Cup final"], ["p_champion", "Win MLS Cup"]];
+  const f = REACH.filter(([k]) => x[k] != null && x[k] < 1).map(([k, l]) => `<div class="fn"><span>${l}</span><span class="tr"><i style="width:${Math.max(0.5, x[k] * 100)}%"></i></span><span class="num">${pct(x[k])}</span></div>`).join("");
+  return f ? `<h3 class="r-heading tpo-fn">How far they go</h3><p class="r-small">Every match still to come played out ${PP.int(T.PO.sims || 20000)} times from team strength, with every result so far held fixed.</p><div class="funnel">${f}</div>` : "";
+}
+let poDataP = null;
+const loadPoData = () => poDataP || (poDataP = Promise.all([PP.loadPlayoffReports ? PP.loadPlayoffReports() : null, PP.loadPlayoffPlayers ? PP.loadPlayoffPlayers() : null]));
+function renderPo(main){
+  if(!T.poRep){
+    main.innerHTML = identity() + `<div class="wrap"><p class="r-small">Loading the playoffs.</p></div>`;
+    bindHead(main);
+    const h = location.hash, me = T;
+    loadPoData().then(([rep]) => { me.poRep = rep || {matches: {}}; if(T === me && location.hash === h && T.view === "po") render(main); });
+    return;
+  }
+  main.innerHTML = identity() + poView();
+  bindHead(main);
+  $$(".pplate .pp-left, .pid .pfacts", main).forEach(PP.bindTips);
+}
+function poView(){
+  const t = T.D.team, T_ = esc(short(t)), s = T.s, ms = poPlayed(), REP = (T.poRep || {}).matches || {};
+  let gf = 0, ga = 0, xf = 0, xa = 0, nx = 0;
+  const rows = ms.map(m => {
+    const us = m.home === t ? 0 : 1, r = REP[m.id], won = m.winner === t;
+    const g = us ? [m.g_away, m.g_home] : [m.g_home, m.g_away], pen = m.pen_home != null ? (us ? [m.pen_away, m.pen_home] : [m.pen_home, m.pen_away]) : null;
+    gf += g[0] || 0; ga += g[1] || 0;
+    let xg = null;
+    if(r && r.xg){ const e = r.xg_et || [0, 0]; xg = [r.xg[us] + e[us], r.xg[1-us] + e[1-us]]; xf += xg[0]; xa += xg[1]; nx++; }
+    const res = pen ? `${g[0]}–${g[1]}, ${won ? "won" : "lost"} ${pen[0]}–${pen[1]} on penalties` : `${won ? "Won" : "Lost"} ${g[0]}–${g[1]}${m.et ? " after extra time" : ""}`;
+    return `<a class="po-prow po-tx" href="#playoff-${esc(m.id)}"><span class="r-small">${poDay(m)}</span><span class="po-opp"><span>${us ? "at" : "vs."}</span>${chip(us ? m.home : m.away)}<span class="po-oppn">${esc(short(us ? m.home : m.away))}</span></span><span class="r-small po-res">${res}</span><span class="v num r-small">${xg ? `xG ${num(xg[0], 2)}–${num(xg[1], 2)}` : "xG pending"}</span></a>`;
+  }).join("");
+  const pending = ms.length - nx, rec = poRecord(ms), xr = rankOf("xgd_pg");
+  const pendNote = pending ? `<p class="r-small">${pending === ms.length ? (pending === 1 ? "The match is" : "All are") : `${pending} of the ${ms.length} are`} still waiting for event data, so ${pending === 1 ? "its" : "their"} expected goals and player values are not in yet; they follow with the overnight update.</p>` : "";
+  const left = nx ? `<span class="r-label">Expected-goal difference per match, ${T.year} playoffs</span>
+      <span class="r-figure" data-tip="${esc("From our shot model on the event data, extra time included. Shoot-outs are not counted.")}">${sgn((xf - xa) / nx, 2)}</span>
+      <div class="sub-fig"><span>${num(xf / nx, 2)} created, ${num(xa / nx, 2)} allowed per match, over ${nx === 1 ? "one playoff match" : `${PP.WORDS[nx] || nx} playoff matches`}</span><span>Regular season: ${sgn(s.xgd_pg, 2)} per match${xr ? ` (${PP.ord(xr.rank)} in MLS)` : ""}.</span></div>`
+    : `<span class="r-label">Playoffs, ${T.year}</span><span class="r-figure">${rec.w}–${rec.l}</span><div class="sub-fig"><span>${rec.text}</span></div>`;
+  // the club's players in these playoffs (data/playoff_players.json; cols named in the file)
+  const P = PP._poPlayers || {}, c = P.cols || [], ix = k => c.indexOf(k), mm = (P.rank_rule || {}).min_mins || 180;
+  const names = new Map((PP.data.index || []).map(r => [r[0], r[1]]));
+  const sq = [];
+  Object.entries(P.players || {}).forEach(([id, rec_]) => (rec_.seasons || []).forEach(x => { if(x[ix("year")] === T.year && x[ix("team")] === t) sq.push({id: +id, x}); }));
+  sq.sort((a, b) => b.x[ix("value")] - a.x[ix("value")] || b.x[ix("mins")] - a.x[ix("mins")]);
+  const anyGK = sq.some(p => p.x[ix("gp")] != null), anyET = sq.some(p => p.x[ix("mins_et")] > 0);
+  const posShort = {GK: "GK", CB: "CB", FB: "FB", CM_DM: "CM", AM: "AM", W: "W", ST: "ST"};
+  const trs = sq.map(({id, x}) => { const g = k => x[ix(k)], m = g("mins"), et = g("mins_et");
+    return `<tr><td class="pl">${PP.plink ? PP.plink(id, names.get(id) || `Player ${id}`) : `<a href="#player-${id}">${esc(names.get(id) || id)}</a>`}</td><td><span data-tip="${esc(PP.POS[g("pos")] || "")}">${posShort[g("pos")] || esc(g("pos") || "")}</span></td><td class="n">${g("matches")}</td><td class="n">${PP.int(m)}${et ? `<span class="mut"> (${PP.int(et)})</span>` : ""}</td>
+      <td class="n"><b>${sgn(g("value"), 2)}</b></td><td class="n${m >= mm ? "" : " mut"}">${m >= mm ? sgn(g("value_p90"), 2) : "–"}</td><td class="n">${sgn(g("attack"), 2)}</td><td class="n">${sgn(g("ballwin"), 2)}</td>${anyGK ? `<td class="n">${g("gp") != null ? sgn(g("gp"), 2) : ""}</td>` : ""}</tr>`; }).join("");
+  const squad = sq.length ? `<section class="band" aria-labelledby="tpo-h"><div class="wrap">
+      <div class="band-head"><h2 class="r-title" id="tpo-h">Who carried them in the playoffs</h2><p>Each player's value above a replacement-level player at his position, in his playoff minutes: the same measure as the season ratings, with ${nx === ms.length ? "all" : `${nx} of the ${ms.length}`} of ${T_}'s playoff matches in it. Select a player for his own playoff view.</p></div>
+      <div class="tbl-wrap"><table class="dtable tpo-squad"><thead><tr><th>Player</th><th>Pos.</th><th class="n">Matches</th><th class="n">Minutes</th><th class="n">Value</th><th class="n">Per 90</th><th class="n">With the ball</th><th class="n">Winning it back</th>${anyGK ? `<th class="n">Goals prevented</th>` : ""}</tr></thead><tbody>${trs}</tbody></table></div>
+      <p class="r-small">Value and its two parts in goals of expected-goal difference, extra time included${anyET ? " (extra-time minutes in brackets)" : ""}, the shoot-out never. Per 90 from ${PP.int(mm)} playoff minutes.${anyGK ? " A keeper's value leaves out shot-stopping, which is the goals-prevented column: against an average keeper, not shrunk, since one playoff run is mostly luck." : ""} None of it counts in the season ratings.</p>
+    </div></section>` : "";
+  return `<div class="wrap"><section class="plate pplate" aria-label="${esc(`${short(t)} in the ${T.year} playoffs`)}">
+    <div class="pp-left">${left}
+      <div class="indicators">
+        <div class="ind"><span class="r-label">Results</span><span class="v">${esc(rec.text)}</span><span class="r-small">Goals ${gf}–${ga}${ms.some(m => m.et) ? ", extra time included" : ""}.</span></div>
+        ${poIndicator()}
+      </div>
+      <p class="r-small">Playoff figures include extra time and never the shoot-out, and are not part of the season figures. The rest of this page (squad, style, results and rankings) is the regular season's.</p>
+    </div>
+    <div class="pp-right"><span class="r-label">Their playoff matches</span><div class="po-plist">${rows}</div>${pendNote}${poFunnel()}
+      <p class="r-small"><a class="btn-text" href="#race">The bracket and every club's chances</a></p></div>
+  </section></div>` + squad;
 }
 
 /* run-in: playoff outlook */

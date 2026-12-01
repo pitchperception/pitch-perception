@@ -130,12 +130,27 @@ PP.drawEleven = (el, xi, opts={}) => {
     R(0,13.84,16.5,40.32); R(88.5,13.84,16.5,40.32); R(0,24.84,5.5,18.32); R(99.5,24.84,5.5,18.32);
   } else { const b = PP.pitchBase(svg, W, H, false); PP.pitchLines(svg, b.sx, b.sy); sx = b.sx; sy = b.sy; }
   const at = p => { const L = 6 + (1 - p.y) * 88; return portrait ? {cx: (6 + p.x * 56)/68*W, cy: H - L/105*H} : {cx: sx(L), cy: sy(6 + (1 - p.x) * 56)}; };
-  const maxV = opts.maxV || 1;
-  xi.forEach(p => { const c = at(p), v = p.value || 0, rr = Math.max(13, Math.min(W/(portrait?14:22), 13 + Math.abs(v) / maxV * 8)), f = PP.valueFill(v, maxV);
+  const maxV = opts.maxV || 1, ph = opts.photos || {};
+  const uid = "xi" + Math.random().toString(36).slice(2, 8);
+  xi.forEach((p, k) => { const c = at(p), v = p.value || 0, f = PP.valueFill(v, maxV), src = p.id != null ? ph[String(p.id)] : null;
+    // with a headshot (the matchday in review, owner 2026-12-01) the disc is larger so the face reads, still growing with the value
+    const rr = src ? Math.max(20, Math.min(W/(portrait?13:19), 20 + Math.abs(v) / maxV * 7)) : Math.max(13, Math.min(W/(portrait?14:22), 13 + Math.abs(v) / maxV * 8));
     // each player opens his page, and his club's crest sits on the ring (owner, 2026-10-15)
     const g = p.id != null ? S("a",{href:`#player-${p.id}`,class:"xi-link","aria-label":`${p.player}, ${PP.short(p.team)}: open his page`},svg) : svg;
+    const tip = opts.tip ? opts.tip(p) : `<b>${PP.esc(p.player)}</b>, ${PP.esc(PP.short(p.team))}<br>${PP.sgn(v,2)}`;
     S("circle",{cx:c.cx,cy:c.cy,r:rr+3,fill:PP.kit(p.team),opacity:.9},g);
-    S("circle",{cx:c.cx,cy:c.cy,r:rr,fill:f,stroke:"var(--paper)","stroke-width":1.5,"data-tip":opts.tip ? opts.tip(p) : `<b>${PP.esc(p.player)}</b>, ${PP.esc(PP.short(p.team))}<br>${PP.sgn(v,2)}`},g);
+    S("circle",{cx:c.cx,cy:c.cy,r:rr,fill:f,stroke:"var(--paper)","stroke-width":1.5,"data-tip":tip},g);
+    if(src){
+      // the face (a transparent cutout) on the value-coloured disc; the value moves to a tab on the disc's lower edge
+      const cp = S("clipPath",{id:`${uid}-${k}`},svg); S("circle",{cx:c.cx,cy:c.cy,r:rr-0.75},cp);
+      S("image",{href:src,x:c.cx-rr,y:c.cy-rr*0.92,width:rr*2,height:rr*2,preserveAspectRatio:"xMidYMin slice","clip-path":`url(#${uid}-${k})`,"data-tip":tip},g);
+      const tw = portrait ? 34 : 38, th = 15, ty = c.cy+rr-th/2+2;
+      S("rect",{x:c.cx-tw/2,y:ty,width:tw,height:th,rx:th/2,fill:f,stroke:"var(--paper)","stroke-width":1.5,"data-tip":tip},g);
+      text(g, c.cx, ty+th/2+3.5, PP.sgn(v, 2), "t-axis", {"text-anchor":"middle",style:`fill:${PP.inkOn(f)};font-weight:650;font-size:${portrait?10:10.5}px;pointer-events:none`});
+      PP.svgCrest(g, p.team, c.cx+rr*0.72-4, c.cy-rr*0.72-12, 16);
+      text(g, c.cx, c.cy+rr+th/2+15, PP.surname(p.player), "t-lab halo-w", {"text-anchor":"middle"});
+      return;
+    }
     text(g, c.cx, c.cy+4, PP.sgn(v, 2), "t-axis", {"text-anchor":"middle",style:`fill:${PP.inkOn(f)};font-weight:650;font-size:${portrait?10:11}px;pointer-events:none`});
     PP.svgCrest(g, p.team, c.cx+rr*0.72-4, c.cy-rr*0.72-12, 16);   // up and out, clear of the value (2026-11-03: it covered the second decimal)
     text(g, c.cx, c.cy+rr+15, PP.surname(p.player), "t-lab halo-w", {"text-anchor":"middle"});

@@ -1168,3 +1168,32 @@ div.mlist{padding-left:0;list-style:none}
 .pfacts dd .prole-all:hover{text-decoration:underline}
 .rolelist dt a{color:inherit;text-decoration:underline;text-decoration-color:var(--rule-strong);text-underline-offset:3px}
 .rolelist dt a:hover{color:var(--signal);text-decoration-color:currentColor}
+
+/* headshots on the matchday in review (owner, 2026-12-01): small rings, the crest when there is no photo */
+.hshot.sm{box-shadow:0 0 0 2px var(--c)}
+.hshot.ph-none{display:inline-grid;place-items:center}
+.hshot.ph-none img{position:static;width:66%;height:66%;object-fit:contain}
+.potw-head{display:flex;gap:var(--s-4);align-items:center;margin-top:var(--s-2)}
+.potw-head .potw-ph{display:block;padding:4px;line-height:0}
+.potw-head .pfacts-inline{margin-bottom:0}
+.wk-kp{display:flex;gap:10px;align-items:center}
+.wkrow.wf{grid-template-columns:24px 34px minmax(0,1fr) 90px 52px}
+.wkrow.wf .face{grid-column:2;grid-row:1 / span 2;line-height:0}
+.wkrow.wf .nm,.wkrow.wf .meta{grid-column:3}
+.wkrow.wf .tr{grid-column:4}
+.wkrow.wf .v{grid-column:5}
+@media (max-width:520px){.wkrow.wf{grid-template-columns:22px 32px minmax(0,1fr) 52px}.wkrow.wf .v{grid-column:4}}
+.award.aw-ph{grid-template-columns:minmax(0,1fr) auto;column-gap:var(--s-3)}
+.award.aw-ph>*:not(.aw-face){grid-column:1}
+.award.aw-ph .aw-face{grid-column:2;grid-row:1 / span 3;align-self:center;line-height:0;padding:2px}
+
+/* the playoffs on a club's page (owner, 2026-12-01): playoff matches with each side's chances, and the squad's values */
+.po-prow.po-tx{grid-template-columns:72px minmax(0,1fr) auto 92px}
+.po-tx .v{font-weight:500;color:var(--ink-2)}
+.po-tx .po-res{font-weight:600;color:var(--ink)}
+.po-tx .po-opp{display:flex;gap:5px;align-items:center;min-width:0;white-space:nowrap;overflow:hidden}
+.pp-right .tpo-fn{margin-top:var(--s-5)}
+@media (max-width:520px){.po-prow.po-tx{grid-template-columns:62px minmax(0,1fr) 84px}.po-prow.po-tx > .po-res{grid-column:2 / 4;order:4}}
+.tpo-squad td.pl a{font-weight:600;text-decoration:none}
+.tpo-squad td.pl .r-small{margin-left:6px;color:var(--ink-3)}
+.tpo-squad .mut{color:var(--ink-3)}

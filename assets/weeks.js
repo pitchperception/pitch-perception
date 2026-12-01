@@ -11,6 +11,12 @@ const getJ = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
 PP.loadRounds = () => iP || (iP = Promise.all([getJ("data/matchdays/index.json"), getJ("data/matchdays/playoffs.json")]).then(([I, P]) => {
   if(I && P && P.rounds && P.rounds.length) I.matchdays = I.matchdays.concat(P.rounds); return I; }));
 PP.loadRound = n => wkP[n] || (wkP[n] = fetch(typeof n === "string" ? `data/matchdays/po-${n}.json` : `data/matchdays/md${String(n).padStart(2,"0")}.json`).then(r => { if(!r.ok) throw new Error(`${PP.roundName({md: n})} returned ${r.status}`); return r.json(); }));
+/* headshots for a round's page (owner, 2026-12-01: "can we add headshots to the Matchday page"): build_images.py writes
+   data/matchdays/ph-<round file>.json with just the players the page shows; none when the owner's headshot switch is off
+   (images.json photo_shards 0), and a missing file or player just means the club's crest instead */
+const phP = {};
+PP.loadRoundPhotos = n => phP[n] || (phP[n] = PP.loadImages().then(im => !im || !im.photo_shards ? {} :
+  fetch(typeof n === "string" ? `data/matchdays/ph-po-${n}.json` : `data/matchdays/ph-md${String(n).padStart(2,"0")}.json`).then(r => r.ok ? r.json() : {})).catch(() => ({})));
 PP.roundName = w => w.label || `Matchday ${w.md}`;
 PP.roundNoun = w => w.playoff ? "round" : "matchday";
 PP.latestRound = I => (I.matchdays.filter(w => w.complete).slice(-1)[0] || I.matchdays.slice(-1)[0]);
@@ -28,10 +34,10 @@ PP.pages.matchday = async (main, h) => {
   if(!I || !I.matchdays.length){ main.innerHTML = `<div class="wrap"><section class="holding"><h1 class="r-title">The matchday data did not load</h1><p>Reload the page; if it persists, the site needs republishing.</p></section></div>`; return; }
   const mm = /^matchday-([a-z0-9]+)$/.exec(h), n = mm ? (/^\d+$/.test(mm[1]) ? +mm[1] : mm[1]) : PP.latestRound(I).md, meta = I.matchdays.find(w => w.md === n);
   if(!meta){ main.innerHTML = `<div class="wrap"><section class="holding"><h1 class="r-name">No such matchday</h1><p class="r-note"><a href="#matchday">The latest matchday</a></p></section></div>`; return; }
-  let W; try { [W] = await Promise.all([PP.loadRound(n), PP.loadArch()]); }
+  let W, PH; try { [W, , PH] = await Promise.all([PP.loadRound(n), PP.loadArch(), PP.loadRoundPhotos(n)]); }
   catch(e){ main.innerHTML = `<div class="wrap"><section class="holding"><h1 class="r-title">This matchday did not load</h1><p>${esc(e.message)}</p></section></div>`; return; }
   if(location.hash.slice(1) !== h) return;
-  render(main, I, W, meta);
+  render(main, I, W, meta, PH || {});
 };
 /* links from before 2026-10-15: #week opens the latest matchday, #week-<n> the matchday that held most of that week */
 PP.pages.week = async (main, h) => {
@@ -39,30 +45,35 @@ PP.pages.week = async (main, h) => {
   location.replace(md ? `#matchday-${md}` : "#matchday");
 };
 
-function render(main, I, W, meta){
+function render(main, I, W, meta, PH){
   const i = I.matchdays.findIndex(w => w.md === meta.md), prev = I.matchdays[i-1], next = I.matchdays[i+1], R = W.reports;
   const P = W.players || [], top = P[0], K = (W.keepers || [])[0], U = PP.roundNoun(meta), NAME = PP.roundName(meta);
   const mhref = id => W.playoff ? `#playoff-${id}` : `#match-${id}`;          // playoff matches have their own pages (175)
+  // a headshot in the club's ring, or the club's crest in it when there is no photo (so rows stay aligned)
+  const face = (id, team, size, cls = "") => PH[String(id)] ? PP.headshot(PH[String(id)], team, size).replace('class="hshot"', `class="hshot${cls}"`)
+    : `<span class="hshot ph-none${cls}" style="--c:${PP.kit(team)};width:${size}px;height:${size}px">${PP.crestImg(team, Math.round(size * 0.66))}</span>`;
+  const anyPH = Object.keys(PH).length > 0;
   const near = (w, dir) => w.playoff || meta.playoff ? `${dir}: ${esc(PP.roundName(w))}` : `${dir} matchday`;
   const nav = `<div class="wknav">${prev ? `<a class="btn-text" href="#matchday-${prev.md}">${near(prev, "Previous")}</a>` : "<span></span>"}
     <label class="fsel"><span class="sr">Matchday</span><select id="wksel">${I.matchdays.slice().reverse().map(w => `<option value="${w.md}"${w.md===meta.md?" selected":""}>${esc(PP.roundName(w))}: ${esc(PP.weekRange(w))}${w.complete?"":" (in progress)"}</option>`).join("")}</select></label>
     ${next ? `<a class="btn-text" href="#matchday-${next.md}">${near(next, "Next")}</a>` : "<span></span>"}</div>`;
   const potw = top ? (() => { const [id, nm, team, pos, mins, nmatch, v] = top, bd = PP.badgesFor(id, 2026, team);
+    const who = `<h2 class="r-title potw-name"><a href="#player-${id}">${esc(nm)}</a></h2>
+      <div class="pfacts-inline">${clubTag(team, true)}<span>${esc(POSW[pos] || "")}</span></div>`;
     return `<div class="pp-left"><span class="r-label">Player of the ${U}</span>
-      <h2 class="r-title potw-name"><a href="#player-${id}">${esc(nm)}</a></h2>
-      <div class="pfacts-inline">${clubTag(team, true)}<span>${esc(POSW[pos] || "")}</span></div>
+      ${PH[String(id)] ? `<div class="potw-head"><a class="potw-ph" href="#player-${id}" tabindex="-1" aria-hidden="true">${face(id, team, 84)}</a><div>${who}</div></div>` : who}
       <span class="r-figure">${sgn(v,2)}</span>
       <div class="sub-fig"><span>goals above replacement in ${nmatch === 1 ? "one match" : `${PP.WORDS[nmatch] || nmatch} matches`} (${PP.int(mins)} minutes), the most in MLS this ${U}</span></div>
       ${bd.length ? PP.badgeChips(bd, pos, 2026) : ""}
-      ${K ? `<div class="ind" style="margin-top:var(--s-4)"><span class="r-label">Keeper of the ${U}</span><span class="v"><a href="#player-${K[0]}">${esc(K[1])}</a></span><span class="r-small">${esc(short(K[2]))}: ${sgn(K[4],2)} goals prevented in ${K[3] === 1 ? "one match" : `${K[3]} matches`}, against the post-shot expected goals faced.</span></div>` : ""}
+      ${K ? `<div class="ind" style="margin-top:var(--s-4)"><span class="r-label">Keeper of the ${U}</span><span class="v${anyPH ? " wk-kp" : ""}">${anyPH ? face(K[0], K[2], 30, " sm") : ""}<a href="#player-${K[0]}">${esc(K[1])}</a></span><span class="r-small">${esc(short(K[2]))}: ${sgn(K[4],2)} goals prevented in ${K[3] === 1 ? "one match" : `${K[3]} matches`}, against the post-shot expected goals faced.</span></div>` : ""}
     </div>`; })() : `<div class="pp-left"><span class="r-label">Player of the ${U}</span><p class="r-note">No matches played yet.</p></div>`;
   const mx = Math.max(0.05, ...P.map(p => Math.abs(p[6])));
-  const plist = P.map((p, k) => `<a class="wkrow" href="#player-${p[0]}"><span class="rk">${k+1}</span><span class="nm">${esc(p[1])}${PP.badgeMini(PP.badgesFor(p[0], 2026, p[2]))}</span><span class="meta">${chip(p[2])}${esc(short(p[2]))}, ${esc(POSW[p[3]] || "")}, ${p[5] === 1 ? "1 match" : `${p[5]} matches`}</span><span class="tr"><i style="width:${Math.max(2, Math.abs(p[6])/mx*100)}%;background:${p[6]>=0?"var(--turf)":"var(--flare)"}"></i></span><span class="v num">${sgn(p[6],2)}</span></a>`).join("");
+  const plist = P.map((p, k) => `<a class="wkrow${anyPH ? " wf" : ""}" href="#player-${p[0]}"><span class="rk">${k+1}</span>${anyPH ? `<span class="face">${face(p[0], p[2], 32, " sm")}</span>` : ""}<span class="nm">${esc(p[1])}${PP.badgeMini(PP.badgesFor(p[0], 2026, p[2]))}</span><span class="meta">${chip(p[2])}${esc(short(p[2]))}, ${esc(POSW[p[3]] || "")}, ${p[5] === 1 ? "1 match" : `${p[5]} matches`}</span><span class="tr"><i style="width:${Math.max(2, Math.abs(p[6])/mx*100)}%;background:${p[6]>=0?"var(--turf)":"var(--flare)"}"></i></span><span class="v num">${sgn(p[6],2)}</span></a>`).join("");
   const card = (label, head, body, href) => `<a class="award" href="${href}"><span class="r-label">${label}</span><b>${head}</b><span class="r-small">${body}</span></a>`;
   // a card that opens the match but names a player, whose name opens his page (no link inside a link)
-  const cardP = (label, head, body, href) => `<div class="award" data-href="${href}" role="link" tabindex="0"><span class="r-label">${label}</span><b>${head}</b><span class="r-small">${body}</span></div>`;
+  const cardP = (label, head, body, href, ph = "") => `<div class="award${ph ? " aw-ph" : ""}" data-href="${href}" role="link" tabindex="0">${ph}<span class="r-label">${label}</span><b>${head}</b><span class="r-small">${body}</span></div>`;
   const aw = [];
-  if(W.performance){ const p = W.performance, r = R[p.match]; aw.push(cardP(`Performance of the ${U}`, PP.plink(p.id, p.player), `${sgn(p.value,2)} goals above replacement in ${PP.int(p.mins)} minutes${r ? `, ${mlab(r)}` : ""}.`, mhref(p.match))); }
+  if(W.performance){ const p = W.performance, r = R[p.match]; aw.push(cardP(`Performance of the ${U}`, PP.plink(p.id, p.player), `${sgn(p.value,2)} goals above replacement in ${PP.int(p.mins)} minutes${r ? `, ${mlab(r)}` : ""}.`, mhref(p.match), PH[String(p.id)] ? `<span class="aw-face">${face(p.id, p.team, 44, " sm")}</span>` : "")); }
   const winner = r => r.winner != null ? (r.winner === 0 ? r.home : r.away) : r.g[0] > r.g[1] ? r.home : r.away;
   if(W.upset){ const r = R[W.upset.match], w = winner(r); aw.push(card(`Upset of the ${U}`, `${esc(short(w))} wins`, `${mlab(r)}. Before kickoff they had a ${pct(W.upset.p)} chance of winning${W.playoff || (r.pre && r.pre[3] === "recorded") ? ", as recorded" : r.pre && r.pre[3] === "reconstructed" ? " (reconstructed)" : ""}.`, mhref(W.upset.match))); }
   if(W.robbery){ const r = R[W.robbery.match], w = winner(r); aw.push(card("Against the run of play", `${esc(short(w))} wins anyway`, `${mlab(r)}, from ${num(r.xg[0],1)} expected goals to ${num(r.xg[1],1)}. On those chances they win ${pct(W.robbery.p)} of the time.`, mhref(W.robbery.match))); }
@@ -95,7 +106,7 @@ function render(main, I, W, meta){
       <div>${mv && (mv.up.length || mv.down.length) ? `<div class="band-head"><h2 class="r-title">Playoff race</h2><p>The biggest changes in playoff chances over the matchday, from the forecast as it stood before and after the round.</p></div>
         ${mv.up.length ? `<h3 class="r-heading">Up</h3><div class="mvlist">${mvList(mv.up, true)}</div>` : ""}${mv.down.length ? `<h3 class="r-heading" style="margin-top:var(--s-4)">Down</h3><div class="mvlist">${mvList(mv.down, false)}</div>` : ""}` : ""}</div></div></div></section>`;
   $("#wksel").addEventListener("change", e => { location.hash = `#matchday-${e.target.value}`; });
-  PP.chart($("#totw"), el => PP.drawEleven(el, W.xi || [], {maxV: 1, label: `Team of the ${U}, ${NAME}`,
+  PP.chart($("#totw"), el => PP.drawEleven(el, W.xi || [], {maxV: 1, label: `Team of the ${U}, ${NAME}`, photos: PH,
     tip: p => `<b>${esc(p.player)}</b>, ${esc(short(p.team))}<br>${p.keeper ? `${sgn(p.value,2)} goals prevented` : `${sgn(p.value,2)} goals above replacement`}${p.mins ? `<br>${PP.int(p.mins)} minutes` : ""}`}));
   PP.bindTips($("#totw")); $$(".plate .bdgs").forEach(PP.bindTips);
   if(CH){ PP.chart($("#wkpitch"), el => PP.chainPitch(el, CH, {labels: CH.labels})); PP.chart($("#wksteps"), el => PP.chainSteps(el, CH, {}));
