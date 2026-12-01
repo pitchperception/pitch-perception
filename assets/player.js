@@ -63,7 +63,9 @@ PP.pages.player = async (main, h) => {
   const years = Object.keys(byYear).map(Number).sort();
   const year = want && byYear[want] ? want : years[years.length-1];
   ST = {rec, peers, teams, byYear, years, year, s: byYear[year], cmp: null, chainI: 0, zoneMode: "t", photo,
-        po: PO && PO.players ? PO.players[String(id)] || null : null, view: ST && ST.rec && ST.rec.id === rec.id ? ST.view : "reg"};
+        po: PO && PO.players ? PO.players[String(id)] || null : null,
+        // #player-<id>-<year>-po (the Players page's playoff list, owner 2026-12-01) opens the Playoffs view
+        view: bits[3] === "po" ? "po" : ST && ST.rec && ST.rec.id === rec.id ? ST.view : "reg"};
   render(main);
 };
 

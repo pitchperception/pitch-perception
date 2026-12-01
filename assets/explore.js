@@ -6,9 +6,40 @@ let expP = null, E = null;
 const load = () => expP || (expP = fetch("data/explorer.json").then(r => { if(!r.ok) throw new Error(`explorer.json returned ${r.status}`); return r.json(); }));
 const POSO = ["CB","FB","CM_DM","AM","W","ST","GK"];
 const VIEWS = [["value","Most valuable"],["tiers","Tiers"],["p90","Per 90"],["contract","Against contract type"],["rising","Rising"],["falling","Falling"]];
-const ST = {view:"value", year:null, pos:"all", team:"all", slot:"all", arch:"all", style:"all", minMins:900, q:"", n:50, sort:null, tconf:0.9};
+const ST = {view:"value", year:null, pos:"all", team:"all", slot:"all", arch:"all", style:"all", minMins:900, q:"", n:50, sort:null, tconf:0.9, phase:"reg", poMins:0};
 const SLOTS = [["DP","Designated Player"],["U22","U22 Initiative"],["TAM/GAM","TAM / GAM"],["Senior","Senior roster"],["Supplemental","Supplemental roster"],["Homegrown","Homegrown"],["none","No contract on record"]];
-try{ const s = JSON.parse(localStorage.getItem("pp-explore") || "{}"); Object.assign(ST, s, {q:"", n:50}); }catch(e){}
+try{ const s = JSON.parse(localStorage.getItem("pp-explore") || "{}"); Object.assign(ST, s, {q:"", n:50, phase:"reg"}); }catch(e){}
+/* the playoffs (owner, 2026-12-01: "a playoff selector for the Players page so we can filter only to players in playoffs
+   and their ratings in playoffs"). Regular season (the default, the page as it was) / Playoffs: only players who played in
+   that season's playoffs, by their playoff values from data/playoff_players.json (175; the player pages' playoff view; 87
+   checks it against 175's records): extra time included, the shoot-out never, not part of the season rating. Contract
+   type, archetype and playing style are his regular season's at the same club. Two views: most valuable (the playoff
+   total) and per 90 (from the file's ranking minimum, 180 playoff minutes). Keepers by raw goals prevented (one playoff
+   run is mostly luck, so not shrunk). #players-playoffs opens it; names open the player's own playoff view
+   (#player-<id>-<year>-po). The file loads only when Playoffs is chosen. */
+const PHASES = [["reg","Regular season"],["po","Playoffs"]];
+const POVIEWS = [["value","Most valuable"],["p90","Per 90"]];
+const PO_MINS = [[0,"Any minutes"],[90,"90+"],[180,"180+"],[270,"270+"]];
+const po = () => ST.phase === "po" && E && E.po;
+let poP = null;
+// the file is fetched once; the page's rows (E) are rebuilt on every visit, so the playoff rows are rebuilt onto them
+const loadPO = () => (poP || (poP = (PP.loadPlayoffPlayers ? PP.loadPlayoffPlayers() : fetch("data/playoff_players.json").then(r => r.ok ? r.json() : null)).catch(() => null)))
+  .then(P => { if(P && E && !E.po) buildPO(P); return P; });
+function buildPO(P){
+  const c = Object.fromEntries((P.cols || []).map((k, i) => [k, i]));
+  const reg = new Map(E.rows.map(r => [`${r.id}|${r.year}|${r.team}`, r])), regY = new Map(E.rows.map(r => [`${r.id}|${r.year}`, r]));
+  const names = new Map(E.rows.map(r => [r.id, r.name])); (PP.data.index || []).forEach(x => { if(!names.has(x[0])) names.set(x[0], x[1]); });
+  const out = [];
+  Object.entries(P.players || {}).forEach(([k, rec]) => { const id = +k;
+    (rec.seasons || []).forEach(x => { const year = x[c.year], team = x[c.team], R = reg.get(`${id}|${year}|${team}`) || regY.get(`${id}|${year}`) || {};
+      out.push({id, name: names.get(id) || R.name || `Player ${id}`, team, year, pos: x[c.pos] || R.pos, mins: x[c.mins], mins_et: x[c.mins_et], matches: x[c.matches],
+        rating: x[c.value], p90: x[c.value_p90], attack: x[c.attack], defence: x[c.ballwin], gp: x[c.gp], slot: R.slot}); }); });
+  E.po = out;
+  E.poYears = [...new Set(out.map(r => r.year))].sort();
+  E.poMin = (P.rank_rule || {}).min_mins || 180;
+  E.poCov = P.coverage || {};
+}
+const setPhaseURL = () => { try{ const want = ST.phase === "po" ? "#players-playoffs" : "#players"; if(location.hash !== want) history.replaceState(null, "", want); }catch(e){} };
 const slotOn = r => ST.slot === "all" || (ST.slot === "none" ? !r.slot : r.slot === ST.slot);
 /* playing styles (owner 2026-11-16): filter by style, from data/roles.json (145). ST.style = "<pos>|<role>" or "<pos>|balanced";
    a hybrid player counts under both his styles. Styles exist for 900+ minutes at one club. */
@@ -32,7 +63,9 @@ PP.pages.players = async (main, h) => {
   let D; try { [D] = await Promise.all([load(), PP.loadArch(), PP.loadInjuries(), PP.loadRoles()]); } catch(e){ main.innerHTML = `<div class="wrap"><section class="holding"><h1 class="r-title">The player data did not load</h1><p>${esc(e.message)}. Reload the page; if it persists, the site needs republishing.</p></section></div>`; return; }
   const hh = location.hash.slice(1);
   if(hh !== "players" && !hh.startsWith("players-")) return;
-  const ak = hh.slice(8); if(ak && PP.data.arch && PP.data.arch.byKey[ak]){ ST.arch = ak; ST.style = "all"; ST.pos = "all"; ST.slot = "all"; if(ST.view === "tiers") ST.view = "value"; }
+  const ak = hh.slice(8);
+  ST.phase = ak === "playoffs" ? "po" : "reg";
+  if(ak && PP.data.arch && PP.data.arch.byKey[ak]){ ST.arch = ak; ST.style = "all"; ST.pos = "all"; ST.slot = "all"; if(ST.view === "tiers") ST.view = "value"; }
   // #players-style-<pos>-<slug> (player pages and the Method page link here): that style, all clubs and contracts, 900+ minutes
   if(ak.startsWith("style-") && PP.data.roles){ const R = PP.data.roles, want = ak.slice(6);
     for(const [pos, ds] of Object.entries(R.roles)) for(const d of ds) if(d.shown && PP.styleSlug(pos, d.role) === want){
@@ -44,11 +77,22 @@ PP.pages.players = async (main, h) => {
   E.years = [...new Set(E.rows.map(r => r.year))].sort();
   E.teams = [...new Set(E.rows.map(r => r.team))].sort((a,b) => short(a).localeCompare(short(b)));
   if(!E.years.includes(ST.year)) ST.year = E.years[E.years.length-1];
+  if(ST.phase === "po"){ await loadPO(); if(!E.po) ST.phase = "reg"; else { if(!POVIEWS.some(v => v[0] === ST.view)) ST.view = "value"; if(!E.poYears.includes(ST.year)) ST.year = E.poYears[E.poYears.length-1]; } }
   render(main);
 };
 
 function filtered(){
   const q = ST.q.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+  if(po()){
+    let rows = E.po.filter(r => r.year === ST.year && (ST.pos === "all" ? r.pos !== "GK" : r.pos === ST.pos) && (ST.team === "all" || r.team === ST.team) && slotOn(r) && (ST.arch === "all" || PP.badgesFor(r.id, r.year, r.team).some(b => b[0] === ST.arch)) && styleOn(r)
+      && (r.mins || 0) >= (ST.view === "p90" ? Math.max(E.poMin, ST.poMins) : ST.poMins)
+      && (!q || (r.name||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").includes(q)));
+    const by = ST.view === "p90" ? (r => r.pos === "GK" ? (r.gp == null ? null : r.gp / Math.max(1, r.mins) * 90) : r.p90) : (r => r.pos === "GK" ? r.gp : r.rating);
+    rows = rows.filter(r => by(r) != null);
+    if(ST.sort){ const [k, dir] = ST.sort; rows.sort((a,b) => ((a[k] ?? -1e9) - (b[k] ?? -1e9)) * dir); }
+    else rows.sort((a,b) => (by(b) ?? -1e9) - (by(a) ?? -1e9) || b.mins - a.mins);
+    return rows;
+  }
   let rows = E.rows.filter(r => r.year === ST.year && (ST.pos === "all" ? r.pos !== "GK" : r.pos === ST.pos) && (ST.team === "all" || r.team === ST.team) && slotOn(r) && (ST.arch === "all" || PP.badgesFor(r.id, r.year, r.team).some(b => b[0] === ST.arch)) && styleOn(r)
     && (r.mins || 0) >= (ST.view === "p90" || ST.view === "tiers" ? Math.max(900, ST.minMins) : ST.minMins)
     && (!q || (r.name||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").includes(q)));
@@ -64,27 +108,36 @@ function filtered(){
 }
 
 function render(main){
-  const yrs = E.years, have = new Set(E.rows.filter(r => r.year === ST.year && r.pos !== "GK").map(r => r.slot || "none")), slots = SLOTS.filter(([k]) => have.has(k));
+  const P_ = !!po(), yrs = P_ ? E.poYears : E.years, src = P_ ? E.po : E.rows;
+  const have = new Set(src.filter(r => r.year === ST.year && r.pos !== "GK").map(r => r.slot || "none")), slots = SLOTS.filter(([k]) => have.has(k));
+  const teams = P_ ? E.teams.filter(t => E.po.some(r => r.year === ST.year && r.team === t)) : E.teams;
+  if(ST.team !== "all" && !teams.includes(ST.team)) ST.team = "all";
+  const views = P_ ? POVIEWS : VIEWS;
   if(ST.slot !== "all" && !have.has(ST.slot)) ST.slot = "all";
   const sel = (id, opts, cur, label) => `<label class="fsel"><span class="r-small">${label}</span><select id="${id}">${opts.map(([v,t]) => `<option value="${v}"${String(v)===String(cur)?" selected":""}>${esc(t)}</option>`).join("")}</select></label>`;
   main.innerHTML = `<div class="wrap"><section class="pid"><h1 class="r-name">Players</h1>
-      <p class="r-note standfirst">Every MLS player since 2020, valued by the possession model: goals added above a replacement-level player at the same position. Pick a view, filter, and follow any name to the player's page.</p></section>
-    <section class="exswarm"><div class="fig-cap"><span class="r-label" id="swcap">${swcap()}</span><span class="r-small">Goals above replacement. Keepers are rated by shot-stopping (goals prevented, allowing for luck): choose Goalkeeper below. ${PP.HOVER} a dot.</span></div><div class="chart" id="swarm"></div></section>
+      <p class="r-note standfirst">${P_ ? "Every player in the MLS Cup Playoffs since 2020, valued by the same possession model: goals added above a replacement-level player at the same position, in his playoff minutes. Extra time counts, the shoot-out never, and none of it is in the season ratings." : "Every MLS player since 2020, valued by the possession model: goals added above a replacement-level player at the same position. Pick a view, filter, and follow any name to the player's page."}</p>
+      <div class="seg exphase" role="group" aria-label="Which matches">${PHASES.map(([k,l]) => `<button type="button" data-p="${k}" aria-pressed="${k === (P_ ? "po" : "reg")}">${l}</button>`).join("")}</div></section>
+    <section class="exswarm"><div class="fig-cap"><span class="r-label" id="swcap">${swcap()}</span><span class="r-small">${P_ ? "Goals above replacement in the playoffs, extra time included. Keepers: choose Goalkeeper below." : "Goals above replacement. Keepers are rated by shot-stopping (goals prevented, allowing for luck): choose Goalkeeper below."} ${PP.HOVER} a dot.</span></div><div class="chart" id="swarm"></div></section>
     <section class="exctl">
-      <div class="seg exviews" role="group" aria-label="View">${VIEWS.map(([k,l]) => `<button type="button" data-v="${k}" aria-pressed="${k===ST.view}">${l}</button>`).join("")}</div>
+      <div class="seg exviews" role="group" aria-label="View">${views.map(([k,l]) => `<button type="button" data-v="${k}" aria-pressed="${k===ST.view}">${l}</button>`).join("")}</div>
       <div class="exfilters">
         ${sel("exyear", yrs.slice().reverse().map(y => [y,y]), ST.year, "Season")}
         ${sel("expos", [["all","All positions"], ...POSO.map(p => [p, PP.POS[p]])], ST.pos, "Position")}
-        ${sel("exteam", [["all","All clubs"], ...E.teams.map(t => [t, short(t)])], ST.team, "Club")}
+        ${sel("exteam", [["all","All clubs"], ...teams.map(t => [t, short(t)])], ST.team, "Club")}
         ${sel("exslot", [["all","All contracts"], ...slots], ST.slot, "Contract")}
         ${PP.data.arch ? sel("exarch", [["all","All archetypes"], ...PP.data.arch.defs.filter(d => d.shown).map(d => [d.key, d.name])], ST.arch, "Archetype") : ""}
         ${PP.data.roles ? `<label class="fsel"><span class="r-small">Playing style</span><select id="exstyle">${styleOpts()}</select></label>` : ""}
-        ${sel("exmin", [[0,"Any minutes"],[450,"450+"],[900,"900+"],[1800,"1,800+"]], ST.minMins, "Minutes")}
+        ${P_ ? sel("exmin", PO_MINS, ST.poMins, "Playoff minutes") : sel("exmin", [[0,"Any minutes"],[450,"450+"],[900,"900+"],[1800,"1,800+"]], ST.minMins, "Minutes")}
         <label class="fsel fq"><span class="r-small">Name</span><input id="exq" type="search" placeholder="Search" value="${esc(ST.q)}" autocomplete="off"></label>
       </div>
       <p class="r-small" id="exnote"></p>
     </section>
     <section id="exlist"></section></div>`;
+  $$(".exphase button").forEach(b => b.addEventListener("click", async () => { const want = b.dataset.p; if(want === (po() ? "po" : "reg")) return;
+    if(want === "po"){ b.disabled = true; await loadPO(); b.disabled = false; if(!E.po) return; if(!POVIEWS.some(v => v[0] === ST.view)) ST.view = "value"; if(!E.poYears.includes(ST.year)) ST.year = E.poYears[E.poYears.length-1]; }
+    else if(!E.years.includes(ST.year)) ST.year = E.years[E.years.length-1];
+    ST.phase = want; ST.sort = null; ST.n = 50; setPhaseURL(); render(main); }));
   $$(".exviews button").forEach(b => b.addEventListener("click", () => { ST.view = b.dataset.v; ST.sort = null; ST.n = 50; $$(".exviews button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); save(); list(); }));
   $("#exyear").addEventListener("change", e => { ST.year = +e.target.value; ST.n = 50; save(); render(main); });
   $("#expos").addEventListener("change", e => { ST.pos = e.target.value; const sp = styleParts(); if(sp && sp[0] !== ST.pos) ST.style = "all"; if($("#exstyle")) $("#exstyle").innerHTML = styleOpts(); ST.n = 50; save(); list(); });
@@ -92,7 +145,7 @@ function render(main){
   $("#exteam").addEventListener("change", e => { ST.team = e.target.value; ST.n = 50; list(); });
   if($("#exarch")) $("#exarch").addEventListener("change", e => { ST.arch = e.target.value; ST.n = 50; save(); list(); });
   $("#exslot").addEventListener("change", e => { ST.slot = e.target.value; ST.n = 50; save(); $("#swcap").textContent = swcap(); drawSwarm($("#swarm")); list(); });
-  $("#exmin").addEventListener("change", e => { ST.minMins = +e.target.value; ST.n = 50; save(); list(); });
+  $("#exmin").addEventListener("change", e => { if(po()) ST.poMins = +e.target.value; else ST.minMins = +e.target.value; ST.n = 50; save(); list(); });
   $("#exq").addEventListener("input", e => { ST.q = e.target.value; ST.n = 50; list(); });
   PP.chart($("#swarm"), drawSwarm); PP.bindTips($("#swarm"));
   list();
@@ -100,6 +153,7 @@ function render(main){
 
 function list(){
   const rows = filtered(), v = ST.view, el = $("#exlist"), show = rows.slice(0, ST.n);
+  if(po()) return poList(rows, el, show);
   if(v === "tiers") return tierList(rows, el);
   const notes = {value:"Season total, goals above replacement.", p90:"Per 90 minutes; 900+ minutes.", contract:"Value against what a typical player on the same contract type returns in the same minutes.",
     rising:"Value per 90 against the previous season, where this season's 90% range sits wholly above last season's (900+ minutes, one club each season).", falling:"Value per 90 against the previous season, where this season's range sits wholly below last season's."};
@@ -140,6 +194,38 @@ function list(){
     <div class="board-list exlist2">${listH}</div>
     ${rows.length > ST.n ? `<div style="margin-top:var(--s-4)"><button type="button" class="btn btn-secondary" id="exmore">Show ${Math.min(50, rows.length - ST.n)} more</button></div>` : ""}`
     : `<div class="missing"><b>No players match</b><span>Loosen a filter: fewer minutes, all positions, all clubs, all contracts, all archetypes or all styles.</span></div>`;
+  $$(".extable th button").forEach(b => b.addEventListener("click", () => { const k = b.dataset.k; ST.sort = ST.sort && ST.sort[0] === k ? [k, -ST.sort[1]] : [k, -1]; list(); }));
+  const more = $("#exmore"); if(more) more.addEventListener("click", () => { ST.n += 50; list(); });
+  PP.bindTips(el);
+}
+
+/* the playoffs' list (see PHASES above) */
+function poList(rows, el, show){
+  const v = ST.view, gk = ST.pos === "GK", cov = E.poCov[String(ST.year)], mm = E.poMin;
+  const note = v === "p90" ? `Per 90 playoff minutes; ${PP.int(Math.max(mm, ST.poMins))}+ minutes.` : "Playoff total, goals above replacement.";
+  const gkNote = gk ? " Keepers: goals prevented against an average keeper, extra-time shots included and shoot-outs not. One playoff run is mostly luck, so it is not shrunk; a keeper's value leaves out shot-stopping." : "";
+  const covNote = cov && cov.with_data < cov.matches ? ` Values from ${cov.with_data} of the ${cov.matches} playoff matches in ${ST.year}: WhoScored has no event data for the rest.` : "";
+  $("#exnote").textContent = `${PP.int(rows.length)} players. ${note} Extra time included, the shoot-out never; not part of the season rating.${gkNote}${covNote}`;
+  const th = (k, l) => `<th class="n${ST.sort && ST.sort[0]===k?" sorted":""}"><button type="button" data-k="${k}">${l}${ST.sort && ST.sort[0]===k ? (ST.sort[1] < 0 ? " ▾" : " ▴") : ""}</button></th>`;
+  const head = gk ? [["gp","Goals prevented"],["rating","Value"],["mins","Minutes"],["matches","Matches"]]
+    : v === "p90" ? [["p90","Per 90"],["rating","Value"],["mins","Minutes"],["matches","Matches"]]
+    : [["rating","Value"],["p90","Per 90"],["attack","Attack"],["defence","Winning it"],["mins","Minutes"],["matches","Matches"]];
+  const cell = (r, k) => { switch(k){
+    case "rating": return `<b>${sgn(r.rating, 2)}</b>`;
+    case "gp": return r.gp != null ? `<b>${sgn(r.gp, 2)}</b>` : "–";
+    case "p90": return r.mins >= mm && r.p90 != null ? sgn(r.p90, 2) : `<span class="r-small" data-tip="Under ${PP.int(mm)} playoff minutes">–</span>`;
+    case "attack": case "defence": return r[k] != null ? sgn(r[k], 2) : "–";
+    case "mins": return `${PP.int(r.mins || 0)}${r.mins_et ? `<span class="r-small" data-tip="${PP.int(r.mins_et)} of them in extra time"> (${PP.int(r.mins_et)})</span>` : ""}`;
+    case "matches": return PP.int(r.matches || 0);
+    default: return ""; } };
+  const href = r => `#player-${r.id}-${r.year}-po`;
+  const who = r => `${chip(r.team)}${esc(short(r.team))}, ${(PP.POS[r.pos]||"position not recorded").toLowerCase()}${r.slot ? `, ${esc(PP.SLOT[r.slot]||r.slot)}` : ""}`;
+  const rowsH = show.map((r,i) => `<tr><td class="n rk">${i+1}</td><td class="who"><a href="${href(r)}">${esc(r.name)}</a>${PP.injMark(r.id, r.year)}${PP.badgeMini(PP.badgesFor(r.id, r.year, r.team))}<small>${who(r)}</small></td>${head.map(([k]) => `<td class="n">${cell(r,k)}</td>`).join("")}</tr>`).join("");
+  const listH = show.map((r,i) => `<a class="lrow" href="${href(r)}"><span class="rk">${i+1}</span><span class="nm">${esc(r.name)}${PP.injMark(r.id, r.year)}${PP.badgeMini(PP.badgesFor(r.id, r.year, r.team))}</span><span class="val">${cell(r, head[0][0])}</span><span class="meta">${who(r)}, ${PP.int(r.mins || 0)} min</span></a>`).join("");
+  el.innerHTML = rows.length ? `<div class="board-table tbl-wrap"><table class="board extable expo"><thead><tr><th class="n">#</th><th>Player</th>${head.map(([k,l]) => th(k,l)).join("")}</tr></thead><tbody>${rowsH}</tbody></table></div>
+    <div class="board-list exlist2">${listH}</div>
+    ${rows.length > ST.n ? `<div style="margin-top:var(--s-4)"><button type="button" class="btn btn-secondary" id="exmore">Show ${Math.min(50, rows.length - ST.n)} more</button></div>` : ""}`
+    : `<div class="missing"><b>No players match</b><span>Loosen a filter: fewer playoff minutes, all positions, all clubs, all contracts, all archetypes or all styles.</span></div>`;
   $$(".extable th button").forEach(b => b.addEventListener("click", () => { const k = b.dataset.k; ST.sort = ST.sort && ST.sort[0] === k ? [k, -ST.sort[1]] : [k, -1]; list(); }));
   const more = $("#exmore"); if(more) more.addEventListener("click", () => { ST.n += 50; list(); });
   PP.bindTips(el);
@@ -192,19 +278,22 @@ function drawLadder(el, T){
   });
 }
 
-function swcap(){ return `Every outfield player of ${ST.year} with 900+ minutes, by position${ST.slot === "all" ? "" : `, ${ST.slot === "none" ? "players with no contract on record" : slotName() + (ST.slot === "Homegrown" ? " players" : "s")} highlighted`}`; }
+function swcap(){ if(po()) return `Every outfield player in the ${ST.year} playoffs with ${PP.int(E.poMin)}+ minutes, by position${ST.slot === "all" ? "" : `, ${ST.slot === "none" ? "players with no contract on record" : slotName() + (ST.slot === "Homegrown" ? " players" : "s")} highlighted`}`;
+  return `Every outfield player of ${ST.year} with 900+ minutes, by position${ST.slot === "all" ? "" : `, ${ST.slot === "none" ? "players with no contract on record" : slotName() + (ST.slot === "Homegrown" ? " players" : "s")} highlighted`}`; }
 
 function drawSwarm(el){
   const W = el.clientWidth; if(!W) return;
-  const POS6 = POSO.filter(p => p !== "GK"), rows = E.rows.filter(r => r.year === ST.year && r.mins >= 900 && r.pos !== "GK"), lane = 34, m = {l:W<520?44:130,r:16,t:8,b:26}, H = m.t + POS6.length*lane + m.b; el.innerHTML = "";
-  const svg = S("svg",{width:W,height:H,viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":`Value of every player with 900+ minutes in ${ST.year}, by position`},el);
-  const val = r => r.pos === "GK" ? r.sk : r.rating, vs = rows.map(val).filter(v => v != null), lo = Math.floor(Math.min(-2, ...vs)), hi = Math.ceil(Math.max(2, ...vs)), sx = v => m.l + (v-lo)/(hi-lo)*(W-m.l-m.r);
-  for(let v = Math.ceil(lo/2)*2; v <= hi; v += 2){ S("line",{x1:sx(v),x2:sx(v),y1:m.t,y2:H-m.b,class:v===0?"g-base":"g-line"},svg); text(svg, sx(v), H-8, (v>0?"+":v<0?"−":"")+Math.abs(v), "t-axis", {"text-anchor":"middle"}); }
+  const P_ = !!po(), minM = P_ ? E.poMin : 900;
+  const POS6 = POSO.filter(p => p !== "GK"), rows = (P_ ? E.po : E.rows).filter(r => r.year === ST.year && r.mins >= minM && r.pos !== "GK"), lane = 34, m = {l:W<520?44:130,r:16,t:8,b:26}, H = m.t + POS6.length*lane + m.b; el.innerHTML = "";
+  const svg = S("svg",{width:W,height:H,viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":P_ ? `Playoff value of every player with ${minM}+ playoff minutes in ${ST.year}, by position` : `Value of every player with 900+ minutes in ${ST.year}, by position`},el);
+  // the playoffs: a few matches, so values near zero: half-goal steps (2026-12-01)
+  const step = P_ ? 0.5 : 2, val = r => r.pos === "GK" ? r.sk : r.rating, vs = rows.map(val).filter(v => v != null), lo = Math.floor(Math.min(-step, ...vs) / step) * step, hi = Math.ceil(Math.max(step, ...vs) / step) * step, sx = v => m.l + (v-lo)/(hi-lo)*(W-m.l-m.r);
+  for(let v = Math.ceil(lo/step)*step; v <= hi + 1e-9; v += step){ S("line",{x1:sx(v),x2:sx(v),y1:m.t,y2:H-m.b,class:v===0?"g-base":"g-line"},svg); text(svg, sx(v), H-8, (v>0?"+":v<0?"−":"")+Math.abs(v), "t-axis", {"text-anchor":"middle"}); }
   POS6.forEach((p,k) => { const y = m.t + k*lane + lane/2, rs = rows.filter(r => r.pos === p && val(r) != null).sort((a,b) => val(b) - val(a));
     text(svg, m.l-10, y+4, W < 520 ? p.replace("CM_DM","CM") : PP.POS[p], "t-lab2", {"text-anchor":"end"});
     const hl = ST.slot !== "all", lead = hl ? rs.filter(slotOn) : rs;
     (hl ? [...rs.filter(r => !slotOn(r)), ...lead] : rs).forEach((r,i) => { const jit = ((r.id * 9301 + 49297) % 233280) / 233280 - 0.5; const top = hl ? slotOn(r) : i < 2, dim = hl && !top;
-      S("circle",{cx:sx(val(r)),cy:y + jit*(lane-12),r:top?4.5:3,fill:top?"var(--signal)":"var(--dot)",opacity:dim?0.35:1,stroke:top?"var(--paper)":"none","stroke-width":1.5,"data-tip":`<b>${esc(r.name)}</b>, ${esc(short(r.team))}<br>${r.pos==="GK"?`${sgn(r.sk,1)} goals of shot-stopping`:`${sgn(r.rating)} goals above replacement`}<br>${PP.int(r.mins)} minutes`},svg); });
+      S("circle",{cx:sx(val(r)),cy:y + jit*(lane-12),r:top?4.5:3,fill:top?"var(--signal)":"var(--dot)",opacity:dim?0.35:1,stroke:top?"var(--paper)":"none","stroke-width":1.5,"data-tip":`<b>${esc(r.name)}</b>, ${esc(short(r.team))}<br>${r.pos==="GK"?`${sgn(r.sk,1)} goals of shot-stopping`:P_?`${sgn(r.rating,2)} goals above replacement in the playoffs`:`${sgn(r.rating)} goals above replacement`}<br>${PP.int(r.mins)} ${P_ ? "playoff " : ""}minutes`},svg); });
     const t0 = lead[0]; if(t0 && W >= 520) text(PP.svgA(svg, t0.id), sx(val(t0)) + (sx(val(t0)) > W-110 ? -8 : 8), y - 6, PP.surname(t0.name), "t-lab halo", {"text-anchor": sx(val(t0)) > W-110 ? "end" : "start"});
   });
 }

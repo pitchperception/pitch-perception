@@ -1197,3 +1197,8 @@ div.mlist{padding-left:0;list-style:none}
 .tpo-squad td.pl a{font-weight:600;text-decoration:none}
 .tpo-squad td.pl .r-small{margin-left:6px;color:var(--ink-3)}
 .tpo-squad .mut{color:var(--ink-3)}
+
+/* the Players page's Regular season / Playoffs switch (owner, 2026-12-01) */
+.exphase{justify-self:start;margin-top:var(--s-3)}
+.extable.expo{width:100%}
+.extable.expo th.n:not(:first-child),.extable.expo td.n:not(.rk){min-width:84px}
