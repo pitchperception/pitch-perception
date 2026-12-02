@@ -96,12 +96,15 @@ function identity(){
   const {rec, s, years, year} = ST;
   const age = rec.age != null ? rec.age - ((rec.age_year || year) - year) : null;
   // the minutes follow the Regular season / Playoffs / Both switch (owner, 2026-12-01); playoff minutes include extra
-  // time; "Both" adds them to this season's regular-season minutes, as the values below do
+  // time. Regular-season minutes are the season's total at every club (owner, 2026-12-02: "total regular season
+  // minutes even between players who changed clubs"); the charts and percentiles stay with the larger spell (s)
   const pr = ST.view !== "reg" ? poRows() : [], both = pr.length > 0 && ST.view === "both";
   const poM = pr.reduce((a, x) => a + (x[3] || 0), 0), poET = pr.reduce((a, x) => a + (x[4] || 0), 0);
   const etTxt = poET ? `, including ${PP.int(poET)} of extra time` : "";
-  const minsFact = !pr.length ? ["Minutes, "+year, PP.int(s.mins)]
-    : both ? [`Minutes, ${year} season and playoffs`, PP.int((s.mins || 0) + poM), `${PP.int(s.mins || 0)} in the regular season and ${PP.int(poM)} in the playoffs${etTxt}.`]
+  const sp = regSpells(), regM = sp.reduce((a, x) => a + (x.mins || 0), 0) || s.mins || 0;
+  const split = sp.length > 1 ? sp.map(x => `${PP.int(x.mins)} at ${short(x.team)}`).join(" and ") : "";
+  const minsFact = !pr.length ? ["Minutes, "+year, PP.int(regM), split ? `Regular season: ${split}.` : null]
+    : both ? [`Minutes, ${year} season and playoffs`, PP.int(regM + poM), `${PP.int(regM)} in the regular season${split ? ` (${split})` : ""} and ${PP.int(poM)} in the playoffs${etTxt}.`]
     : [`Playoff minutes, ${year}`, PP.int(poM), poET ? `Including ${PP.int(poET)} minutes of extra time.` : null];
   const facts = [["Position", PP.POS[s.pos] || s.pos || "Not recorded"], age != null ? ["Age", `${age} in ${year}`] : null,
     s.slot ? ["Contract type", PP.SLOT[s.slot] || s.slot] : null, minsFact,
@@ -115,8 +118,10 @@ function identity(){
   const ph = PP.headshot(ST.photo, club, 120);
   // where the minutes in view were played, when that is not the club in the header (a mid-season move)
   const now = moved ? `Now at ${esc(short(club))}. ` : "", poAt = w => pr.map(x => `${PP.int(x[3])} ${w}minutes at ${esc(short(x[1]))}`).join(" and ");
-  const where = !pr.length ? (moved ? `${now}The ${year} figures below are from his ${PP.int(s.mins)} minutes at ${esc(short(s.team))}.` : "")
-    : both ? (moved || pr.some(x => x[1] !== s.team) ? `${now}The ${year} figures below are from his ${PP.int(s.mins)} regular-season minutes at ${esc(short(s.team))} and ${poAt("playoff ")}.` : "")
+  const others = sp.filter(x => x !== s), regAt = sp.map((x, i) => `${PP.int(x.mins)} ${i ? "" : "regular-season minutes "}at ${esc(short(x.team))}`).join(" and ");
+  const where = !pr.length ? (moved ? `${now}The ${year} figures below are from his ${PP.int(s.mins)} minutes at ${esc(short(s.team))}.`
+        : others.length ? `The ${year} figures below are from his ${PP.int(s.mins)} minutes at ${esc(short(s.team))}, not his ${others.map(x => `${PP.int(x.mins)} at ${esc(short(x.team))}`).join(" or ")}.` : "")
+    : both ? (moved || sp.length > 1 || pr.some(x => x[1] !== s.team) ? `${now}The ${year} figures below are from his ${regAt}${sp.length > 1 ? "," : ""} and ${poAt("playoff ")}.` : "")
     : pr.some(x => x[1] !== club) ? `${now}The ${year} playoff figures below are from his ${poAt("")}.` : "";
   return `<div class="wrap"><section class="pid${ph ? " has-ph" : ""}" aria-labelledby="pname">
     ${ph ? `<div class="pid-ph">${ph}</div>` : ""}
@@ -144,7 +149,9 @@ function identity(){
    checks them against this file). */
 let ppoP = null;
 PP.loadPlayoffPlayers = () => ppoP || (ppoP = fetch("data/playoff_players.json").then(r => r.ok ? r.json() : null).then(d => { PP._poPlayers = d; return d; }).catch(() => null));
-const poRows = () => ((ST.po || {}).seasons || []).filter(x => x[0] === ST.year);       // [year, team, matches, mins, mins_et, attack, ballwin, value, value_p90, attack_p90, ballwin_p90, gp]
+const poRows = () => ((ST.po || {}).seasons || []).filter(x => x[0] === ST.year);
+// every regular-season spell of the selected year, larger first (a season at two clubs has one row per club)
+const regSpells = () => ST.rec.seasons.filter(x => x.year === ST.year).sort((a, b) => (b.mins || 0) - (a.mins || 0));       // [year, team, matches, mins, mins_et, attack, ballwin, value, value_p90, attack_p90, ballwin_p90, gp]
 const minsTxt = (m, et) => et ? `${PP.int(m)} min, incl. ${PP.int(et)} extra time` : `${PP.int(m)} min`;
 const poCol = n => (((PP._poPlayers || {}).cols) || []).indexOf(n);
 // the club's playoff matches of that season without event data: [key, year, date, home, away, g90, et, pens, winner, xg, ...]
@@ -178,7 +185,9 @@ function playoffBody(){
   const {s, year} = ST, rows = poRows(), both = ST.view === "both";
   const sum = k => rows.reduce((a, x) => a + (x[k] || 0), 0);
   const po = {matches: sum(2), mins: sum(3), et: sum(4), attack: sum(5), ball: sum(6), value: sum(7)}, gp = rows.some(x => x[11] != null) ? sum(11) : null;
-  const reg = {mins: s.mins || 0, value: s.rating || 0, attack: s.attack || 0, ball: s.defence || 0};
+  // "Both" adds every regular-season spell of the year, not only the larger one (owner, 2026-12-02)
+  const sp = regSpells(), rs = k => sp.reduce((a, x) => a + (x[k] || 0), 0);
+  const reg = {mins: rs("mins"), value: rs("rating"), attack: rs("attack"), ball: rs("defence")};
   const T = both ? {mins: po.mins + reg.mins, value: po.value + reg.value, attack: po.attack + reg.attack, ball: po.ball + reg.ball} : po;
   const p90 = v => T.mins > 0 ? v / T.mins * 90 : null;
   const label = both ? `Regular season and playoffs, ${year}` : `Playoffs, ${year}`;
