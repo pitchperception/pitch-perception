@@ -58,3 +58,4 @@ logged_at,match,round,game,kickoff_utc,home,away,pH,pD,pA,xg_home,xg_away,p_win_
 2026-11-30T17:42:32Z,MLS-MAT-000ADM,conf_semi,1,2026-12-06T17:00Z,Charlotte FC,FC Cincinnati,0.4611,0.2563,0.2827,1.636,1.235,0.6008,0.6008,X2 blend,2026-11-30_114216,strength
 2026-12-03T02:23:14Z,MLS-MAT-000ADN,conf_semi,1,2026-12-06T00:30Z,New England Revolution,Columbus Crew,0.4219,0.261,0.3171,1.543,1.309,0.5593,0.5593,X2 blend,2026-12-02_202257,strength
 2026-12-03T03:45:48Z,MLS-MAT-000ADL,conf_semi,1,2026-12-06T20:30Z,FC Dallas,St. Louis City,0.5169,0.2456,0.2375,1.775,1.138,0.6574,0.6574,X2 blend,2026-12-02_214531,strength
+2026-12-03T05:24:10Z,MLS-MAT-000ADK,conf_semi,1,2026-12-06T23:30Z,Vancouver Whitecaps,San Jose Earthquakes,0.6241,0.2139,0.162,2.081,0.971,0.7573,0.7573,X2 blend,2026-12-02_232354,strength
