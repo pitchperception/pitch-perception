@@ -149,11 +149,14 @@ async function events(id){
   const out = []; let gh = 0, ga = 0;
   const who = e => e.player_alias || [e.player_first_name, e.player_last_name].filter(Boolean).join(" ");
   ev.forEach(x => { const e = x.event || {}, c = evClock(e), side = e.team_role === "home" ? 0 : 1;
-    const sc = String(e.result || "").match(/^(\d+):(\d+)$/);
+    // a scored penalty, or a goal straight from a corner, keeps its score and scorer under shot_at_goal and has no result
+    // of its own (2026-12-09, as 166's corrected feed reading); never in the shoot-out, whose kicks carry its tally
+    const g = !e.result && e.game_section !== "penalty" && e.shot_at_goal ? e.shot_at_goal : null, f = g || e;
+    const sc = String(e.result || (g && g.result) || "").match(/^(\d+):(\d+)$/);
     if(sc && (+sc[1] !== gh || +sc[2] !== ga)){
       const s2 = +sc[1] > gh ? 0 : 1; gh = +sc[1]; ga = +sc[2];
-      out.push({kind: "goal", side: s2, ...c, who: who(e), own: s2 !== side, score: [gh, ga],
-        assist: e.assist_player_alias || [e.assist_player_first_name, e.assist_player_last_name].filter(Boolean).join(" ")});
+      out.push({kind: "goal", side: s2, ...c, who: who(f), own: s2 !== side, score: [gh, ga],
+        assist: f.assist_player_alias || [f.assist_player_first_name, f.assist_player_last_name].filter(Boolean).join(" ")});
     } else if(x.type === "cards"){
       const col = String(e.card_color || e.card_rating || "");
       out.push({kind: /red/i.test(col) ? (/yellow/i.test(col) ? "second" : "red") : "yellow", side, ...c, who: who(e)});
