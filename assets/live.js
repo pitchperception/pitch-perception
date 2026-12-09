@@ -324,7 +324,7 @@ function after(m, L, el, hash, O0, drawOurs){
 async function page(m, el){
   const L = await model(); if(!L) return false;
   const id = m.feed || L.ids[String(m.id)]; if(!id) return false;
-  m.ws = m.feed ? (m.id || (L.po || {})[m.feed] || null) : m.id;       // our live file is keyed by the WhoScored id
+  m.ws = m.feed ? (m.id || (L.po || {})[m.feed] || null) : m.id;       // our live file is keyed by the event-data match id
   const hash = location.hash.slice(1); let C = null, EV = [];
   el.innerHTML = `<div class="wrap"><section class="plate pplate mplate lplate" aria-live="polite"><div class="pp-left"><span class="r-label">Live</span><p class="r-small">Checking the match feed.</p></div><div class="pp-right"></div></section></div>
     <section class="band" id="lcurvesec" hidden><div class="wrap"><div class="band-head"><h2 class="r-title">The chances, minute by minute</h2><p>${esc(short(m.home))} win (bottom), draw, ${esc(short(m.away))} win (top), as the match has gone. Circles are goals, rectangles red cards; ${PP.hover} them.</p></div><div class="chart" id="lcurve"></div></div></section>

@@ -121,7 +121,7 @@ ${DC && DC.decisions ? decideSection(DC) : ""}
     </ul></section>
 
   <section class="band mtext" id="m-data"><div class="band-head"><h2 class="r-title">The data</h2>
-    <p>Event data, lineups and minutes from WhoScored (Opta) for every regular-season match since 2020 (bar one 2025 match it does not carry), with expected goals from a shot model fitted to those MLS shots for this site; team sheets, availability reports and kickoff times from the league's own match feed; salaries from the MLS Players Association; Transfermarkt for scouted players' market values (shown as bands), contracts and nationalities. Regular season only. Pitch Perception is independent and is not affiliated with or endorsed by Major League Soccer.</p></div></section>
+    <p>Opta event data, lineups and minutes for every regular-season match since 2020 (bar one 2025 match with no event data), with expected goals from a shot model fitted to those MLS shots for this site; team sheets, availability reports and kickoff times from the league's own match feed; salaries from the MLS Players Association; Transfermarkt for scouted players' market values (shown as bands), contracts and nationalities. Regular season only. Pitch Perception is independent and is not affiliated with or endorsed by Major League Soccer.</p></div></section>
   </div>`;
   PP.chart($("#mzones"), drawZones); PP.zoneLegend($("#mzleg"), 0.18, "goals");
   if(A){

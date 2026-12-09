@@ -193,7 +193,7 @@ function playoffBody(){
   const label = both ? `Regular season and playoffs, ${year}` : `Playoffs, ${year}`;
   const ms = ((ST.po || {}).matches || []).filter(x => x[1] === year).sort((a, b) => a[2] < b[2] ? -1 : 1);
   const RL = {wild_card: "Wild card", round_one: "Round One", conf_semi: "Conference semifinal", conf_final: "Conference final", cup: "MLS Cup"};
-  // 2026 matches open their match page; earlier seasons' playoffs have no match pages (their key is the WhoScored id)
+  // 2026 matches open their match page; earlier seasons' playoffs have no match pages (their key is the event-data match id)
   const tag = x => String(x[0]).startsWith("MLS-") ? `a class="po-prow" href="#playoff-${esc(x[0])}"` : `div class="po-prow"`;
   const cov = ((PP._poPlayers || {}).coverage || {})[String(year)], partial = cov && cov.with_data < cov.matches;
   const club = rows.length ? rows[0][1] : s.team, nd = poND(year, club), cc = (((PP._poPlayers || {}).club_cover || {})[String(year)] || {})[club];
@@ -205,7 +205,7 @@ function playoffBody(){
   const items = ms.map(x => [x[2], `<${tag(x)}><span class="r-small">${PP.dayShort ? PP.dayShort(x[2]) : esc(x[2])}</span><span>${x[5] ? "at" : "vs."} ${clubTag(x[4], true)}</span><span class="r-small">${minsTxt(x[6], x[7])}</span><span class="v num">${sgn(x[8], 2)}</span></${String(x[0]).startsWith("MLS-") ? "a" : "div"}>`])
     .concat(nd.map(r => [r.date, poNDRow(r, club)])).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
   const ndSofa = nd.some(r => r.src === "sofascore"), ndFeed = nd.some(r => r.src === "feed");
-  const ndNote = nd.length ? `<p class="r-small po-ndnote">${ndSofa ? "“No data”: WhoScored has no event data for the match, so it has no player values. Its result is Sofascore’s, checked against the league feed; its xG is our shot model on Sofascore’s shots, a different source from the expected goals elsewhere on this site." : ""}${ndSofa && ndFeed ? " " : ""}${ndFeed ? "“Pending”: the event data has not arrived yet; the result is the league feed’s, and the values follow once it does." : ""}</p>` : "";
+  const ndNote = nd.length ? `<p class="r-small po-ndnote">${ndSofa ? "“No data”: there is no Opta event data for the match, so it has no player values. Its result is Sofascore’s, checked against the league feed; its xG is our shot model on Sofascore’s shots, a different source from the expected goals elsewhere on this site." : ""}${ndSofa && ndFeed ? " " : ""}${ndFeed ? "“Pending”: the event data has not arrived yet; the result is the league feed’s, and the values follow once it does." : ""}</p>` : "";
   const list = items.length ? `<div class="po-plist">${items.map(i => i[1]).join("")}</div>${ndNote}` : "";
   return `<div class="wrap"><section class="plate pplate" aria-label="${esc(label)}">
       <div class="pp-left">

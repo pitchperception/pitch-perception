@@ -204,7 +204,7 @@ function poList(rows, el, show){
   const v = ST.view, gk = ST.pos === "GK", cov = E.poCov[String(ST.year)], mm = E.poMin;
   const note = v === "p90" ? `Per 90 playoff minutes; ${PP.int(Math.max(mm, ST.poMins))}+ minutes.` : "Playoff total, goals above replacement.";
   const gkNote = gk ? " Keepers: goals prevented against an average keeper, extra-time shots included and shoot-outs not. One playoff run is mostly luck, so it is not shrunk; a keeper's value leaves out shot-stopping." : "";
-  const covNote = cov && cov.with_data < cov.matches ? ` Values from ${cov.with_data} of the ${cov.matches} playoff matches in ${ST.year}: WhoScored has no event data for the rest.` : "";
+  const covNote = cov && cov.with_data < cov.matches ? ` Values from ${cov.with_data} of the ${cov.matches} playoff matches in ${ST.year}: the rest have no Opta event data.` : "";
   $("#exnote").textContent = `${PP.int(rows.length)} players. ${note} Extra time included, the shoot-out never; not part of the season rating.${gkNote}${covNote}`;
   const th = (k, l) => `<th class="n${ST.sort && ST.sort[0]===k?" sorted":""}"><button type="button" data-k="${k}">${l}${ST.sort && ST.sort[0]===k ? (ST.sort[1] < 0 ? " ▾" : " ▴") : ""}</button></th>`;
   const head = gk ? [["gp","Goals prevented"],["rating","Value"],["mins","Minutes"],["matches","Matches"]]

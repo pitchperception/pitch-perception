@@ -131,7 +131,7 @@ function mShape(){
 
 function mStints(){
   const {m} = MS;
-  return `<section class="band" aria-labelledby="mss-h"><div class="wrap"><div class="band-head"><h2 class="r-title" id="mss-h">Season by season</h2><p>Regular-season matches with WhoScored data since 2020. "Above the squad" is the season's unshrunk figure; points expected come from the same pre-season ratings.</p></div>
+  return `<section class="band" aria-labelledby="mss-h"><div class="wrap"><div class="band-head"><h2 class="r-title" id="mss-h">Season by season</h2><p>Regular-season matches with Opta event data since 2020. "Above the squad" is the season's unshrunk figure; points expected come from the same pre-season ratings.</p></div>
     <div class="tbl-wrap"><table class="dtable"><thead><tr><th>Season</th><th>Club</th><th class="n">Matches</th><th class="n">Record</th><th class="n">Points per match</th><th class="n">Expected</th><th class="n">Above the squad, xG per match</th></tr></thead>
     <tbody>${m.stints.slice().reverse().map(s => `<tr${s === MS.st ? ' class="cur"' : ""}><td>${s.season}</td><td><a href="#team-${PP.slug(s.team)}-${s.season}">${esc(short(s.team))}</a></td><td class="n">${s.matches}</td><td class="n">${s.record.join("–")}</td><td class="n">${s.ppm != null ? num(s.ppm,2) : "–"}</td><td class="n">${s.xppm != null ? num(s.xppm,2) : "–"}</td><td class="n">${s.resid != null ? sgn(s.resid) : "–"}</td></tr>`).join("")}</tbody></table></div></div></section>`;
 }
