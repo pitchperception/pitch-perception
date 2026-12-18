@@ -65,17 +65,21 @@ PP.pages.player = async (main, h) => {
   ST = {rec, peers, teams, byYear, years, year, s: byYear[year], cmp: null, chainI: 0, zoneMode: "t", photo,
         po: PO && PO.players ? PO.players[String(id)] || null : null,
         // #player-<id>-<year>-po (the Players page's playoff list, owner 2026-12-01) opens the Playoffs view
-        view: bits[3] === "po" ? "po" : ST && ST.rec && ST.rec.id === rec.id ? ST.view : "reg"};
+        view: bits[3] === "po" ? "po" : ST && ST.rec && ST.rec.id === rec.id ? ST.view : "reg",
+        // full profile (default) or the condensed one-screen view (condensed.js, staged 2026-12-18): the reader's choice
+        layout: PP.condensed ? PP.condensed.layoutFor(bits) : "full"};
   render(main);
 };
 
 function render(main){
   const {rec, s} = ST, gk = s.pos === "GK";
+  if(PP.condensed && ST.layout === "condensed" && PP.condensed.ok(ST)){ PP.condensed.render(main, ST, COMP, () => render(main)); return; }
   const pv = ST.view !== "reg" && poRows().length;              // the playoffs, or the season and the playoffs together
   main.innerHTML = identity() + (pv ? playoffBody() : gk ? keeperBody() : outfieldBody());
   PP.bindDisclosures(main);
   $$(".pseason button", main).forEach(b => b.addEventListener("click", () => { location.hash = `#player-${rec.id}-${b.dataset.y}`; }));
   $$(".pview button", main).forEach(b => b.addEventListener("click", () => { ST.view = b.dataset.v; render(main); }));
+  if(PP.condensed) PP.condensed.bindSwitch(main, ST, () => render(main));
   if(pv){ $$(".pid .bdgs, .pid .pfacts, .pplate .pp-left", main).forEach(PP.bindTips); return; }
   if(gk){ drawKeeper(); return; }
   PP.chart($("#psignal"), drawSignal);
@@ -131,6 +135,7 @@ function identity(){
     ${PP.badgeChips(PP.badgesFor(rec.id, year, s.team), s.pos, year)}
     <dl class="pfacts">${facts.map(([k,v,tip,href]) => `<div><dt>${k}</dt><dd${tip ? ` class="prole" data-tip="${esc(tip)}"` : ""}>${esc(v)}${href ? ` <a class="prole-all" href="${href}">See all</a>` : ""}</dd></div>`).join("")}</dl>
     ${injNote(rec.id, year)}
+    ${PP.condensed ? PP.condensed.switcher(ST) : ""}
     ${years.length > 1 ? `<div class="seg pseason" role="group" aria-label="Season">${years.map(y => `<button type="button" data-y="${y}" aria-pressed="${y===year}">${y}</button>`).join("")}</div>` : ""}
     ${poRows().length ? `<div class="seg pview" role="group" aria-label="Which matches">${[["reg", "Regular season"], ["po", "Playoffs"], ["both", "Both"]].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${ST.view === v}">${l}</button>`).join("")}</div>` : ""}
   </section></div>`;
