@@ -92,6 +92,7 @@ function render(main){
   PP.chart($("#pmatches"), drawMatches);
   PP.chart($("#ppeers"), drawPeers);
   bindCompare();
+  if(PP.scouting) PP.scouting.draw($("#scout"), ST, posPl(s.pos));
   ["#psignal","#fingerprint","#decomp","#ppitch","#psteps","#pseasons","#ppeers",".pid .bdgs",".pid .pfacts",".pplate .pp-left"].forEach(q => $$(q).forEach(PP.bindTips));
 }
 
@@ -296,6 +297,7 @@ function outfieldBody(){
     </section></div>
     ${decompSection()}
     ${impactSection()}
+    <div id="scout"></div>
     ${trajectorySection()}
     ${peersSection()}
     ${detailSection()}`;

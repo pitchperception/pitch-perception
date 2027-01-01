@@ -1,0 +1,18 @@
+/* scouting panel (player page) */
+.sc-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:40px;align-items:start}
+.sc-l{display:grid;gap:22px}.sc-l>.r-label{margin-bottom:-12px}
+.sc-out{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.sc-out li{display:grid;gap:2px;padding-left:12px;border-left:3px solid var(--signal)}
+.sc-out span{font-size:var(--t-13);color:var(--ink-2)}
+.sc-split{display:grid;gap:6px}.sc-bar{display:flex;gap:2px;height:12px}.sc-bar span{border-radius:2px;min-width:2px}
+.sc-key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:var(--t-13);color:var(--ink-2)}.sc-key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.sc-split .k0{background:var(--signal)}.sc-split .k1{background:var(--mid)}.sc-split .k2{background:var(--ink-2)}
+.sc-to{font-weight:650}
+.sc-t{width:100%;border-collapse:collapse;font-size:var(--t-13);margin-bottom:12px}
+.sc-t th{text-align:left;font-weight:500;padding:7px 8px 7px 0}.sc-t td{padding:7px 8px}.sc-t .n{text-align:right;font-variant-numeric:tabular-nums}
+.sc-t thead th{color:var(--ink-2);font-size:12px}.sc-t .sc-g th{font-weight:700;padding-top:16px}.sc-typ{color:var(--ink-2)}
+.sc-h span{float:right}.sc-t .sc-h,.sc-tr{width:42%;padding-left:16px!important}
+.sc-line{display:block;position:relative;height:2px;background:var(--mid);opacity:1}
+.sc-line i{position:absolute;top:-5px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--ink-2);border:2px solid var(--raised);box-sizing:border-box}.sc-line i.on{background:var(--signal);width:14px;height:14px;top:-6px;margin-left:-7px}
+@media(max-width:900px){.sc-grid{grid-template-columns:minmax(0,1fr);gap:28px}}
+@media(max-width:480px){.sc-t .sc-h,.sc-tr{width:34%;padding-left:10px!important}}
